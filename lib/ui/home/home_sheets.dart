@@ -1037,4 +1037,38 @@ Future<void> openSettings(BuildContext context) async {
   );
 }
 
-Future<bool> ensureSettingsUnlocked(BuildContext context) async => true;
+Future<bool> ensureSettingsUnlocked(BuildContext context) async {
+  final c = controller;
+  if (c.settingsPin.isEmpty || c.settingsUnlocked) return true;
+  final ctrl = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('رمز تنظیمات'),
+      content: TextField(
+        controller: ctrl,
+        obscureText: true,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(hintText: 'PIN'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('انصراف'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, ctrl.text == c.settingsPin),
+          child: const Text('ورود'),
+        ),
+      ],
+    ),
+  );
+  if (ok == true) {
+    c.settingsUnlocked = true;
+    return true;
+  }
+  if (ok == false && ctrl.text.isNotEmpty) {
+    c.showSnack('رمز اشتباه است');
+  }
+  return false;
+}

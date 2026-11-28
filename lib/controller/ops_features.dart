@@ -19,7 +19,6 @@ extension FeatureOps on AppController {
   }
 
   Future<void> _reconcileConnectionState() async {
-    if (stopInProgress) return; // در حین قطع، وضعیت را برنگردان
     final native = await engine.nativeState();
     if (native == null) return;
     final known = engine.rawStatus.state;
@@ -103,25 +102,6 @@ extension FeatureOps on AppController {
   void _stopLivePing() {
     _livePingRunning = false;
     livePingMs = null;
-  }
-
-  /// پینگ فوری با لمس کاربر روی نشانگر پینگ.
-  Future<void> refreshLivePing() async {
-    if (!isConnected || livePingBusy) return;
-    livePingBusy = true;
-    rebuild();
-    try {
-      final ms = await engine
-          .connectedDelay(pingTestUrl)
-          .timeout(Duration(seconds: pingTimeoutSec));
-      livePingMs = ms > 0 ? ms : -1;
-    } catch (_) {
-      livePingMs = -1;
-      showSnack('پینگ از داخل تونل انجام نشد');
-    } finally {
-      livePingBusy = false;
-      rebuild();
-    }
   }
 
   Future<void> _livePingLoop() async {

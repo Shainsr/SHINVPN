@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'controller/instance.dart';
 import 'core/constants.dart';
+import 'ui/biometric_gate.dart';
 import 'ui/home/home_page.dart';
 import 'ui/theme.dart';
 
@@ -60,7 +61,7 @@ class ShinVPNApp extends StatelessWidget {
                 }
                 return result;
               },
-              home: const HomePage(),
+              home: const BiometricGate(child: HomePage()),
             );
           },
         );

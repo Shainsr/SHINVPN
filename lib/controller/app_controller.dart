@@ -97,7 +97,6 @@ class AppController extends ChangeNotifier {
   // ---- وضعیت اتصال ----------------------------------------------------------
   bool vpnBusy = false;
   bool? pendingTarget; // true=اتصال در جریان، false=قطع در جریان
-  bool stopInProgress = false; // در حین قطع، وضعیت «متصل» قدیمی برنمی‌گردد
   int _pendingToken = 0;
 
   // ---- وضعیت‌های لحظه‌ای UI ---------------------------------------------------
@@ -138,7 +137,6 @@ class AppController extends ChangeNotifier {
   bool _usageDirty = false;
   int? livePingMs; // null=غیرفعال، -1=قطع، >0=میلی‌ثانیه
   bool _livePingRunning = false;
-  bool livePingBusy = false; // پینگ دستی در حال اجرا
   bool _speedTesting = false;
   int _speedChunks = 0;
   double? speedTestMbps;
@@ -288,7 +286,9 @@ class AppController extends ChangeNotifier {
       ..addAll(prefs.getStringList('customDirectDomains') ?? const <String>[]);
     customRoutingName = prefs.getString('customRoutingName') ?? '';
     iranianAutoDone = prefs.getBool('iranianAutoDone') ?? false;
-    countryGroups.clear(); // گروه‌بندی بر اساس کشور حذف شده است
+    countryGroups
+      ..clear()
+      ..addAll(prefs.getStringList('countryGroups') ?? const <String>[]);
     favorites
       ..clear()
       ..addAll(prefs.getStringList('favoriteServerIds') ?? const <String>[]);
@@ -485,10 +485,6 @@ class AppController extends ChangeNotifier {
       ..removeAt(0)
       ..add(st.uploadSpeed.toDouble());
 
-    if (stopInProgress && st.state == 'CONNECTED') {
-      notifyListeners();
-      return;
-    }
     if (st.state == 'CONNECTED') {
       // اتصال تأیید شد — نیت در انتظار بلافاصله پاک می‌شود
       pendingTarget = null;
@@ -521,25 +517,20 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> stopVpn() async {
-    stopInProgress = true;
     engine.overrideState('DISCONNECTING');
     notifyListeners();
     unawaited(_syncNativeConnectionState(false, 'DISCONNECTING'));
-    try {
-      for (var attempt = 0; attempt < 2; attempt++) {
-        try {
-          await engine.stop();
-        } catch (_) {}
-        await _waitForState('DISCONNECTED');
-        if (engine.rawStatus.state == 'DISCONNECTED') break;
-      }
-      // با تکیه بر نیت کاربر: توقف سرویس همیشه به معنای قطع است
-      engine.overrideState('DISCONNECTED');
-      notifyListeners();
-      await _syncNativeConnectionState(false, 'DISCONNECTED');
-    } finally {
-      stopInProgress = false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await engine.stop();
+      } catch (_) {}
+      await _waitForState('DISCONNECTED');
+      if (engine.rawStatus.state == 'DISCONNECTED') break;
     }
+    // با تکیه بر نیت کاربر: توقف سرویس همیشه به معنای قطع است
+    engine.overrideState('DISCONNECTED');
+    notifyListeners();
+    await _syncNativeConnectionState(false, 'DISCONNECTED');
     pendingTarget = null;
     notifyListeners();
   }
