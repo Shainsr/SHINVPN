@@ -50,14 +50,24 @@ extension PingOps on AppController {
     const batchSize = 40;
     try {
       if (!isConnected) {
+        const key = 'real';
+        // همهٔ سرورها همزمان نشانگر «در حال پینگ» می‌گیرند
+        for (final s in queue) {
+          s.busyPings.add(key);
+        }
+        rebuild();
         for (var i = 0; i < queue.length; i += batchSize) {
           final chunk =
               queue.sublist(i, min(i + batchSize, queue.length));
           await ping.measureBatch(pingSettings, chunk, (srv, ms) {
+            srv.busyPings.remove(key);
             srv.pings[PingMode.real.name] = ms;
             pingTestsCompleted++;
             rebuild();
           });
+        }
+        for (final s in queue) {
+          s.busyPings.remove(key);
         }
       } else {
         for (final server in queue) {
@@ -71,6 +81,9 @@ extension PingOps on AppController {
           queue.where((x) => (x.pingFor(PingMode.real) ?? -1) > 0).toList();
       if (healthy.isNotEmpty) await ensureCountries(healthy);
     } finally {
+      for (final s in queue) {
+        s.busyPings.remove('real');
+      }
       isTestingAll = false;
       rebuild();
       await persist();
