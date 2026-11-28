@@ -4,13 +4,12 @@ part of 'app_controller.dart';
 /// watcher شبکه، ثبت مصرف، import فایل و هماهنگ‌ساز وضعیت اتصال.
 extension FeatureOps on AppController {
   // ---------------------------------------------------------------------------
-  // هماهنگ‌ساز وضعیت اتصال — رفع باگ «قطع نمی‌شود / دایره تغییر نمی‌کند».
+  // هماهنگ‌ساز وضعیت اتصال — رفع باگ «دایره وضعیت تغییر نمی‌کند».
   //
-  // اگر EventChannel وضعیت پلاگین به‌هر دلیل رویدادی نفرستد، این حلقه با
-  // پروب واقعی (getConnectedServerDelay) وضعیت را هر ۲ ثانیه تصحیح می‌کند:
-  // * در انتظار اتصال → اگر سرویس زنده بود، وضعیت CONNECTED همگام می‌شود.
-  // * در انتظار قطع → اگر سرویس مرده بود، DISCONNECTED تأیید و اگر زنده
-  //   بود، یک توقف دیگر صادر می‌شود.
+  // هر ۲ ثانیه وضعیت واقعی مستقیماً از کلاس‌های بومی پلاگین خوانده می‌شود
+  // (V2rayCoreManager/AppConfigs — مستقل از EventChannel و broadcast) و با
+  // وضعیت Dart مقایسه می‌شود؛ هر تفاوتی بلافاصله همگام می‌شود. نتیجه: UI
+  // همیشه با سرویس واقعی همگام است، حتی وقتی EventChannel رویداد نمی‌فرستد.
   // ---------------------------------------------------------------------------
 
   void _startStateWatchdog() {
@@ -20,61 +19,29 @@ extension FeatureOps on AppController {
   }
 
   Future<void> _reconcileConnectionState() async {
+    final native = await engine.nativeState();
+    if (native == null) return;
     final known = engine.rawStatus.state;
-    final waitingConnect = pendingTarget == true;
-    final waitingDisconnect =
-        pendingTarget == false || known == 'DISCONNECTING';
+    if (native == known) return; // همگام
 
-    if (known == 'CONNECTED' && !waitingDisconnect) {
-      _connectPendingTicks = 0;
-      return; // همه‌چیز همگام است
-    }
-    if (!waitingConnect && !waitingDisconnect) {
-      _connectPendingTicks = 0;
-      return;
-    }
-
-    // پروب واقعی: فقط سرویس در حال اجرا جواب مثبت می‌دهد.
-    int probe;
-    try {
-      probe = await engine
-          .connectedDelay(pingTestUrl)
-          .timeout(const Duration(seconds: 4));
-    } catch (_) {
-      probe = -1;
-    }
-    final alive = probe > 0;
-
-    if (waitingConnect) {
-      if (alive && known != 'CONNECTED') {
-        // سرویس واقعاً متصل است ولی رویداد وضعیت نرسیده — همگام‌سازی
-        engine.overrideState('CONNECTED');
-        showSnack('اتصال برقرار شد ✅');
-      } else if (!alive && known != 'CONNECTED') {
-        _connectPendingTicks++;
-        if (_connectPendingTicks > 15) {
-          // ۳۰ ثانیه بدون تأیید — نیت اتصال لغو می‌شود
-          pendingTarget = null;
-          _connectPendingTicks = 0;
-          rebuild();
-        }
+    if (native == 'CONNECTED') {
+      // هسته واقعاً اجراست — وضعیت Dart همگام و نیت‌ها پاک می‌شوند
+      engine.overrideState('CONNECTED');
+      if (pendingTarget == true) showSnack('اتصال برقرار شد ✅');
+      pendingTarget = null;
+      rebuild();
+    } else if (native == 'CONNECTING') {
+      if (known != 'CONNECTED') {
+        engine.overrideState('CONNECTING');
+        rebuild();
       }
-      return;
-    }
-
-    if (waitingDisconnect) {
-      if (!alive) {
-        if (known != 'DISCONNECTED') {
-          engine.overrideState('DISCONNECTED');
-          pendingTarget = null;
-          rebuild();
-        }
-      } else {
-        // سرویس هنوز زنده است — یک توقف دیگر
-        try {
-          await engine.stop();
-        } catch (_) {}
+    } else if (native == 'DISCONNECTED' && known != 'DISCONNECTED') {
+      engine.overrideState('DISCONNECTED');
+      if (pendingTarget == true) {
+        showSnack('اتصال برقرار نشد ❌');
+        pendingTarget = null;
       }
+      rebuild();
     }
   }
 

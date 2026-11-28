@@ -181,17 +181,21 @@ class TopArea extends StatelessWidget {
     final connecting = pending != null ||
         c.isConnecting ||
         c.engine.state.value == 'DISCONNECTING';
+    final disconnecting = c.engine.state.value == 'DISCONNECTING';
+    final statusColor = connected
+        ? kSuccessGreen
+        : (disconnecting || connecting ? kWarnAmber : kMutedText);
     final statusTitle = pending == false
-        ? 'در حال قطع...'
+        ? 'در حال قطع…'
         : connected
             ? 'متصل'
             : connecting
-                ? 'در حال اتصال...'
-                : 'آماده اتصال';
+                ? 'در حال اتصال…'
+                : 'قطع';
 
     return Column(
       children: [
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Center(
           child: PowerButton(
             connected: connected,
@@ -199,17 +203,35 @@ class TopArea extends StatelessWidget {
             onTap: () => controller.toggleVpn(),
           ),
         ),
-        const SizedBox(height: 10),
-        Center(
-          child: Text(
-            statusTitle,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        const SizedBox(height: 16),
+        // وضعیت اتصال — با رنگ متناسب
+        AnimatedDefaultTextStyle(
+          duration: const Duration(milliseconds: 350),
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: statusColor,
+            fontFamily: 'Vazirmatn',
           ),
+          child: Text(statusTitle),
         ),
+        if (connected && c.selectedServer != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              c.selectedServer!.remark,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: _isDark(context) ? Colors.white60 : Colors.black54,
+              ),
+            ),
+          ),
         // چیپ اتصال هوشمند — فقط وقتی آمادهٔ اتصال است
         if (!connected && !connecting && c.servers.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 8),
             child: ActionChip(
               avatar: c.isFindingFastest
                   ? const SizedBox(
@@ -255,6 +277,11 @@ class TopArea extends StatelessWidget {
   }
 }
 
+/// دکمهٔ اتصال: دایرهٔ بزرگ با لوگوی «S» در مرکز.
+///
+/// * قطع: حلقهٔ کم‌رنگ + S خاکستری
+/// * در حال اتصال: حلقهٔ در حال چرخش + S کهربایی
+/// * متصل: حلقه و S سبز با درخشش ملایم (تغییر رنگ انیمیشنی)
 class PowerButton extends StatelessWidget {
   final bool connected;
   final bool connecting;
@@ -271,56 +298,86 @@ class PowerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = _isDark(context);
     final primary = Theme.of(context).colorScheme.primary;
+    final idleColor = isDark ? Colors.white38 : Colors.black26;
+
+    final ringColor = connected
+        ? kSuccessGreen
+        : (connecting ? primary : idleColor);
+    final letterColor = connected
+        ? kSuccessGreen
+        : (connecting ? primary : (isDark ? Colors.white54 : Colors.black38));
     final circleBg = isDark
         ? Color.alphaBlend(
-            primary.withValues(alpha: 0.22), const Color(0xFF141927))
+            ringColor.withValues(alpha: 0.10), const Color(0xFF10131F))
         : Colors.white;
-    final iconColor = connected
-        ? primary
-        : (isDark ? Colors.white70 : const Color(0xFF1E293B));
+    final innerFill =
+        Color.alphaBlend(ringColor.withValues(alpha: 0.10), circleBg);
 
-    // مینیمال: یک حلقهٔ نازک + دایرهٔ داخلی — سبک Happ
     return GestureDetector(
       onTap: onTap,
       onLongPress: () => showQuickActionsSheet(context),
       child: SizedBox(
-        width: 190,
-        height: 190,
+        width: 216,
+        height: 216,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            SizedBox(
-              width: 186,
-              height: 186,
-              child: CircularProgressIndicator(
-                strokeWidth: connected ? 4 : 2.5,
-                strokeCap: StrokeCap.round,
-                value: connected ? 1.0 : (connecting ? null : 0.0),
-                color: primary.withValues(alpha: connected ? 1.0 : 0.45),
-                backgroundColor:
-                    primary.withValues(alpha: isDark ? 0.15 : 0.12),
-              ),
-            ),
-            Container(
-              width: 156,
-              height: 156,
+            // حلقهٔ وضعیت — رنگ و ضخامت انیمیشنی
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOut,
+              width: 210,
+              height: 210,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: circleBg,
+                border: Border.all(
+                  color: ringColor,
+                  width: connected ? 5 : 3,
+                ),
                 boxShadow: [
                   if (connected)
                     BoxShadow(
-                      color: primary.withValues(alpha: isDark ? 0.28 : 0.18),
-                      blurRadius: 26,
-                      spreadRadius: 1,
+                      color: kSuccessGreen.withValues(
+                          alpha: isDark ? 0.30 : 0.22),
+                      blurRadius: 34,
+                      spreadRadius: 2,
                     ),
                 ],
               ),
+            ),
+            // اسپینر هنگام اتصال/قطع
+            if (connecting)
+              const SizedBox(
+                width: 210,
+                height: 210,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  strokeCap: StrokeCap.round,
+                  color: kWarnAmber,
+                ),
+              ),
+            // دایرهٔ داخلی با لوگوی S
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOut,
+              width: 172,
+              height: 172,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: innerFill,
+              ),
               child: Center(
-                child: Icon(
-                  Icons.power_settings_new_rounded,
-                  size: 58,
-                  color: iconColor,
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 450),
+                  curve: Curves.easeOut,
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: 86,
+                    height: 1.0,
+                    fontWeight: FontWeight.w900,
+                    color: letterColor,
+                  ),
+                  child: const Text('S'),
                 ),
               ),
             ),

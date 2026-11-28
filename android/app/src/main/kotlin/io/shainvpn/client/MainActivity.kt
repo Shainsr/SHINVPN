@@ -157,6 +157,11 @@ class MainActivity : FlutterFragmentActivity() {
                     pendingFileImport = null
                     result.success(text)
                 }
+                "getPluginConnectionState" -> {
+                    // منبع حقیقت وضعیت: مستقیم از static های پلاگین خوانده می‌شود
+                    // (مستقل از EventChannel و broadcast)
+                    result.success(readPluginVpnState())
+                }
                 "openVpnSettings" -> {
                     try {
                         val i = Intent(Settings.ACTION_VPN_SETTINGS)
@@ -169,6 +174,28 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /**
+     * وضعیت واقعی سرویس VPN — از دو منبع خوانده می‌شود:
+     * ۱) V2rayCoreManager.V2RAY_STATE: مستقیماً هنگام start/stop هسته ست می‌شود
+     * ۲) AppConfigs.V2RAY_STATE: از broadcast وضعیت سرویس به‌روز می‌شود
+     * اگر هرکدام CONNECTED بود یعنی هسته واقعاً در حال اجراست.
+     */
+    private fun readPluginVpnState(): String {
+        return try {
+            val cfg = dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs.V2RAY_STATE
+            val cm = dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager
+                .getInstance().V2RAY_STATE
+            val S = dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs.V2RAY_STATES
+            when {
+                cfg == S.V2RAY_CONNECTED || cm == S.V2RAY_CONNECTED -> "CONNECTED"
+                cfg == S.V2RAY_CONNECTING || cm == S.V2RAY_CONNECTING -> "CONNECTING"
+                else -> "DISCONNECTED"
+            }
+        } catch (_: Exception) {
+            "DISCONNECTED"
         }
     }
 

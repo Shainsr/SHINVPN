@@ -113,7 +113,6 @@ class AppController extends ChangeNotifier {
   Timer? _sleepTimer;
   Duration sleepRemaining = Duration.zero;
   Timer? _stateWatchdogTimer;
-  int _connectPendingTicks = 0;
 
   // ---- امکانات جانبی ----------------------------------------------------------
   String currentIp = '';

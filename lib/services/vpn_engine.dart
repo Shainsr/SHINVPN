@@ -1,17 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_v2ray_client/flutter_v2ray.dart';
 
 /// پوشش نازک روی هستهٔ V2ray پلاگین.
 ///
 /// * وضعیت اتصال از طریق [status] و [state] به‌صورت ValueNotifier منتشر می‌شود.
+/// * [nativeState] وضعیت واقعی را مستقیم از کلاس‌های بومی پلاگین می‌خواند —
+///   منبع حقیقت مستقل از EventChannel (رفع باگ «دایره وضعیت تغییر نمی‌کند»).
 /// * [serverDelay] همان سنجش بومی هسته (measureOutboundDelay) است —
 ///   متدولوژی یکسان با v2rayNG برای «پینگ واقعی».
 class VpnEngine {
   final ValueNotifier<V2RayStatus> status =
       ValueNotifier<V2RayStatus>(V2RayStatus());
   final ValueNotifier<String> state = ValueNotifier<String>('DISCONNECTED');
+
+  static const MethodChannel _stateChannel =
+      MethodChannel('io.shainvpn.client/quick_controls');
 
   late final V2ray _v2ray = V2ray(onStatusChanged: _onStatus);
   V2RayStatus _raw = V2RayStatus();
@@ -57,6 +63,18 @@ class VpnEngine {
 
   Future<int> connectedDelay(String url) =>
       _v2ray.getConnectedServerDelay(url: url);
+
+  /// وضعیت واقعی سرویس از کلاس‌های بومی پلاگین (CONNECTED/CONNECTING/DISCONNECTED)
+  /// یا null اگر کانال در دسترس نباشد.
+  Future<String?> nativeState() async {
+    try {
+      return await _stateChannel
+          .invokeMethod<String>('getPluginConnectionState')
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// پینگ واقعی یک کانفیگ با هستهٔ Xray (بدون اجرای سرویس VPN).
   Future<int> serverDelay(String config, String url) async {
