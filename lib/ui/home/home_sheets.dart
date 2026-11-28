@@ -11,6 +11,7 @@ import '../../models/subscription_item.dart';
 import '../../parsing/import_engine.dart';
 import '../settings/settings_entry.dart';
 import '../theme.dart';
+import '../usage_history_page.dart';
 
 /// نمایش sheet گزارش آخرین import (در صورت وجود) و پاک کردن آن.
 Future<void> showReportIfAny(BuildContext context) async {
@@ -439,6 +440,68 @@ Future<void> showCustomRoutingSheet(BuildContext context) async {
 }
 
 // ---------------------------------------------------------------------------
+// اکشن‌های سریع (Long-press روی دکمهٔ پاور)
+// ---------------------------------------------------------------------------
+
+Future<void> showQuickActionsSheet(BuildContext context) async {
+  final c = controller;
+  await _sheet(
+    context,
+    Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        sheetHeader(Icons.bolt_rounded, kAccent, 'اکشن‌های سریع'),
+        const SizedBox(height: 8),
+        ListTile(
+          leading: const Icon(Icons.bolt_rounded, color: kAccent),
+          title: const Text('اتصال هوشمند'),
+          subtitle: const Text('سریع‌ترین سرور را انتخاب و وصل می‌کند'),
+          onTap: () {
+            Navigator.pop(context);
+            c.smartConnect();
+          },
+        ),
+        if (c.isConnected)
+          ListTile(
+            leading: const Icon(Icons.speed_rounded),
+            title: const Text('تست سرعت'),
+            onTap: () {
+              Navigator.pop(context);
+              c.runSpeedTest();
+            },
+          ),
+        ListTile(
+          leading: const Icon(Icons.bedtime_rounded),
+          title: const Text('تایمر خواب'),
+          onTap: () {
+            Navigator.pop(context);
+            showSleepTimerSheet(context);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.bar_chart_rounded),
+          title: const Text('نمودار مصرف'),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const UsageHistoryPage()));
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.mail_rounded),
+          title: const Text('پیام‌ها و اعلان‌ها'),
+          onTap: () {
+            Navigator.pop(context);
+            showInboxSheet(context);
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
 // تایمر خواب
 // ---------------------------------------------------------------------------
 
@@ -556,6 +619,17 @@ Future<void> showInboxSheet(BuildContext context) async {
           'وضعیت آپدیت‌ها، اشتراک و هشدارها',
         ),
         const SizedBox(height: 14),
+        ListTile(
+          leading: const Icon(Icons.bar_chart_rounded, color: kAccent),
+          title: const Text('نمودار مصرف داده'),
+          subtitle: const Text('مصرف ترافیک ۷ روز اخیر'),
+          trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const UsageHistoryPage()));
+          },
+        ),
         if (c.availableVersion.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.system_update_rounded,

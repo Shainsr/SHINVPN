@@ -76,19 +76,18 @@ class ServerRow extends HomeRow {
 }
 
 // ---------------------------------------------------------------------------
-// رنگ‌های صفحهٔ اصلی
+// رنگ‌های صفحهٔ اصلی — از تم و accent انتخابی کاربر گرفته می‌شوند
 // ---------------------------------------------------------------------------
 
 bool _isDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
-Color _cardSurface(BuildContext context) => _isDark(context)
-    ? const Color(0xFF3730A3).withValues(alpha: 0.88)
-    : Colors.white;
+bool _isAmoled() => controller.themeMode == AppThemeModeSetting.amoled;
 
-Color _cardBorder(BuildContext context) => _isDark(context)
-    ? Colors.white.withValues(alpha: 0.08)
-    : const Color(0xFFE2E5EC);
+Color _cardSurface(BuildContext context) =>
+    homeCardSurface(context, amoled: _isAmoled());
+
+Color _cardBorder(BuildContext context) => homeCardBorder(context);
 
 // ---------------------------------------------------------------------------
 // هدر بالای صفحه (افزودن / پیام‌ها / تنظیمات / اپراتورها)
@@ -106,58 +105,40 @@ class HomeHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            children: [
-              IconButton(
-                icon: Icon(Icons.add_rounded, size: 30, color: iconColor),
-                tooltip: 'افزودن سرور یا اشتراک',
-                onPressed: () => showAddChooser(context),
-              ),
-              ListenableBuilder(
-                listenable: controller,
-                builder: (context, _) => Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.mail_rounded,
-                          size: 22, color: iconColor.withValues(alpha: 0.9)),
-                      tooltip: 'پیام‌ها و اعلان‌ها',
-                      onPressed: () => showInboxSheet(context),
-                    ),
-                    if (controller.hasUnreadMessages ||
-                        controller.availableVersion.isNotEmpty)
-                      Positioned(
-                        right: 10,
-                        bottom: 10,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: const BoxDecoration(
-                            color: kAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          IconButton(
+            icon: Icon(Icons.add_rounded, size: 30, color: iconColor),
+            tooltip: 'افزودن سرور یا اشتراک',
+            onPressed: () => showAddChooser(context),
           ),
           const Spacer(),
-          Column(
-            children: [
-              IconButton(
-                icon: Icon(Icons.settings_rounded, size: 28, color: iconColor),
-                tooltip: 'تنظیمات',
-                onPressed: () => openSettings(context),
-              ),
-              IconButton(
-                icon: Icon(Icons.cell_tower_rounded,
-                    size: 20, color: iconColor.withValues(alpha: 0.75)),
-                tooltip: 'پروفایل اپراتورها',
-                onPressed: () => showCarrierPresetSheet(context),
-              ),
-            ],
+          // تنظیمات — نقطه‌ی قرمز یعنی پیام/بروزرسانی جدید در صندوق پیام‌ها
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.settings_rounded,
+                      size: 28, color: iconColor),
+                  tooltip: 'تنظیمات',
+                  onPressed: () => openSettings(context),
+                ),
+                if (controller.hasUnreadMessages ||
+                    controller.availableVersion.isNotEmpty)
+                  Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        color: kAccent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -205,6 +186,27 @@ class TopArea extends StatelessWidget {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
         ),
+        // چیپ اتصال هوشمند — فقط وقتی آمادهٔ اتصال است
+        if (!connected && !connecting && c.servers.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ActionChip(
+              avatar: c.isFindingFastest
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.bolt_rounded,
+                      size: 17, color: kAccent),
+              label: Text(
+                c.isFindingFastest ? 'در حال تست سریع…' : 'اتصال هوشمند',
+                style: const TextStyle(fontSize: 12),
+              ),
+              onPressed:
+                  c.isFindingFastest ? null : () => c.smartConnect(),
+            ),
+          ),
         if (c.hasSleepTimer)
           Center(
             child: Padding(
@@ -264,16 +266,21 @@ class PowerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = _isDark(context);
-    final outerCircle =
-        isDark ? const Color(0xFF3730A3) : const Color(0xFFE5E7EB);
-    final innerCircle = isDark ? const Color(0xFF3730A3) : Colors.white;
+    final primary = Theme.of(context).colorScheme.primary;
+    final outerCircle = isDark
+        ? Color.alphaBlend(primary.withValues(alpha: 0.25), const Color(0xFF161B27))
+        : const Color(0xFFE5E7EB);
+    final innerCircle = isDark
+        ? Color.alphaBlend(primary.withValues(alpha: 0.25), const Color(0xFF161B27))
+        : Colors.white;
     final powerIconColor = connected
-        ? kAccent
+        ? primary
         : (isDark ? const Color(0xFF111827) : const Color(0xFF3730A3));
-    final ringColor = kAccent;
+    final ringColor = primary;
 
     return GestureDetector(
       onTap: onTap,
+      onLongPress: () => showQuickActionsSheet(context),
       child: SizedBox(
         width: 210,
         height: 210,
@@ -464,7 +471,26 @@ class LiveStatsCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
+              // کیفیت زنده + تست سرعت
+              Row(
+                children: [
+                  QualityDot(ms: controller.livePingMs),
+                  const SizedBox(width: 6),
+                  Text(
+                    controller.livePingMs == null
+                        ? 'کیفیت: —'
+                        : (controller.livePingMs! < 0
+                            ? 'کیفیت: قطع'
+                            : '${controller.livePingMs} ms'),
+                    style: const TextStyle(
+                        fontSize: 11, color: kMutedText),
+                  ),
+                  const Spacer(),
+                  const _SpeedTestChip(),
+                ],
+              ),
+              const SizedBox(height: 6),
               SizedBox(
                 height: 34,
                 width: double.infinity,
@@ -505,6 +531,91 @@ class LiveStatsCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// نقطه‌ی رنگی کیفیت اتصال زنده: سبز/زرد/قرمز/خاکستری.
+class QualityDot extends StatelessWidget {
+  final int? ms;
+  const QualityDot({super.key, required this.ms});
+
+  @override
+  Widget build(BuildContext context) {
+    Color color = kMutedText;
+    final v = ms;
+    if (v != null) {
+      if (v < 0) {
+        color = kBadRed;
+      } else if (v <= 150) {
+        color = kSuccessGreen;
+      } else if (v <= 400) {
+        color = kWarnAmber;
+      } else {
+        color = kBadRed;
+      }
+    }
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+/// دکمه/نتیجهٔ تست سرعت داخل کارت آمار.
+class _SpeedTestChip extends StatelessWidget {
+  const _SpeedTestChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final accent = Theme.of(context).colorScheme.primary;
+    if (c.speedTesting) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: c.speedTestProgress == 0.0 ? null : c.speedTestProgress,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            c.speedTestProgress == 0.0
+                ? 'در حال تست…'
+                : '${((c.speedTestProgress ?? 0) * 100).toStringAsFixed(0)}%',
+            style: const TextStyle(fontSize: 11, color: kMutedText),
+          ),
+        ],
+      );
+    }
+    return InkWell(
+      onTap: () => c.runSpeedTest(),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.speed_rounded, size: 14, color: accent),
+            const SizedBox(width: 4),
+            Text(
+              c.speedTestMbps == null
+                  ? 'تست سرعت'
+                  : '${c.speedTestMbps!.toStringAsFixed(1)} Mbps',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -852,6 +963,7 @@ class GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final sub = row.sub;
+    final urgentExpiry = sub == null ? '' : expiryBadge(sub.expireSec, DateTime.now());
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
@@ -887,12 +999,39 @@ class GroupHeader extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text(
-                        sub == null
-                            ? '${row.count} سرور'
-                            : '${row.count} سرور  •  ${fmtAgo(sub.updatedAt)}',
-                        style: const TextStyle(
-                            fontSize: 11, color: kMutedText),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              sub == null
+                                  ? '${row.count} سرور'
+                                  : '${row.count} سرور  •  ${fmtAgo(sub.updatedAt)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11, color: kMutedText),
+                            ),
+                          ),
+                          if (urgentExpiry.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: kBadRed.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                urgentExpiry,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: kBadRed,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

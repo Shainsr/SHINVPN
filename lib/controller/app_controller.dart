@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -11,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../core/constants.dart';
 import '../core/countries.dart';
 import '../core/formatters.dart';
+import '../core/usage.dart';
 import '../data/app_storage.dart';
 import '../models/server_item.dart';
 import '../models/subscription_item.dart';
@@ -27,6 +29,7 @@ part 'ops_ping.dart';
 part 'ops_updates.dart';
 part 'ops_backup.dart';
 part 'ops_apps.dart';
+part 'ops_features.dart';
 
 /// مرکز state و منطق برنامه؛ UI فقط این را گوش می‌دهد (ChangeNotifier).
 ///
@@ -131,6 +134,21 @@ class AppController extends ChangeNotifier {
   String xrayLatestTag = '';
   String xrayLatestDate = '';
   String coreVersion = '...';
+
+  // ---- قابلیت‌های ۱٫۳: هوش اتصال، تست سرعت، مصرف، امنیت --------------------
+  final DailyUsageStore usage = DailyUsageStore(<String, int>{}, -1);
+  bool _usageDirty = false;
+  int? livePingMs; // null=غیرفعال، -1=قطع، >0=میلی‌ثانیه
+  bool _livePingRunning = false;
+  bool _speedTesting = false;
+  int _speedChunks = 0;
+  double? speedTestMbps;
+  double? speedTestProgress;
+  bool lockWithBiometric = false;
+  int accentIndex = 0;
+  bool useMaterialYou = false;
+  bool autoConnectUnsafe = false;
+  bool _networkWatchStarted = false;
   final Map<String, String> _countryByIp = {};
   final Set<String> _alertedSubs = <String>{};
   bool _settingsLoaded = false;
@@ -144,6 +162,7 @@ class AppController extends ChangeNotifier {
   bool get isConnected => engine.isConnected;
   bool get isConnecting => engine.isConnecting;
   bool get hasSleepTimer => _sleepTimer != null && sleepRemaining.inSeconds > 0;
+  bool get speedTesting => _speedTesting;
 
   ServerItem? _selectedCache;
   ServerItem? get selectedServer {
@@ -304,6 +323,24 @@ class AppController extends ChangeNotifier {
     if (selectedServerId.isEmpty && servers.isNotEmpty) {
       selectedServerId = servers.first.id;
     }
+    lockWithBiometric = prefs.getBool('x_biometric_lock') ?? false;
+    accentIndex =
+        (prefs.getInt('x_accent') ?? 0).clamp(0, kAccentChoices.length - 1);
+    useMaterialYou = prefs.getBool('x_material_you') ?? false;
+    autoConnectUnsafe = prefs.getBool('auto_connect_unsafe') ?? false;
+    try {
+      final raw = prefs.getString('daily_usage_json');
+      if (raw != null) {
+        final m = jsonDecode(raw);
+        if (m is Map) {
+          m.forEach((k, v) {
+            if (v is int) usage.byDay[k.toString()] = v;
+          });
+        }
+      }
+    } catch (_) {}
+    usage.trim(DateTime.now());
+
     await loadPresetRules();
     _settingsLoaded = true;
     notifyListeners();
@@ -340,6 +377,14 @@ class AppController extends ChangeNotifier {
     await prefs.setStringList('countryGroups', countryGroups.toList());
     await prefs.setStringList('favoriteServerIds', favorites.toList());
     await prefs.setString('hwid', hwid);
+    await prefs.setBool('x_biometric_lock', lockWithBiometric);
+    await prefs.setInt('x_accent', accentIndex);
+    await prefs.setBool('x_material_you', useMaterialYou);
+    await prefs.setBool('auto_connect_unsafe', autoConnectUnsafe);
+    if (_usageDirty) {
+      _usageDirty = false;
+      await prefs.setString('daily_usage_json', jsonEncode(usage.byDay));
+    }
 
     final active = selectedServer;
     if (active != null) {
@@ -474,11 +519,24 @@ class AppController extends ChangeNotifier {
     }
 
     // وضعیت‌های هستهٔ موقت پینگ اصلاً به اینجا نمی‌رسند (engine منتشر نمی‌کند).
+    // ثبت مصرف روزانه (delta-safe نسبت به شمارندهٔ هسته)
+    _usageDirty = usage.apply(
+          st.download + st.upload,
+          DailyUsageStore.dayKey(DateTime.now()),
+        ) ||
+        _usageDirty;
     if (st.state == 'CONNECTED') {
       _startHealthWatchdog();
+      _startLivePing();
     } else if (st.state == 'DISCONNECTED') {
       _stopHealthWatchdog();
+      _stopLivePing();
       _cancelSleepTimer(silent: true);
+      if (_usageDirty) {
+        _usageDirty = false;
+        unawaited(storage
+            .setValue('daily_usage_json', jsonEncode(usage.byDay)));
+      }
     }
     unawaited(_syncNativeConnectionState(st.state == 'CONNECTED', st.state));
     notifyListeners();

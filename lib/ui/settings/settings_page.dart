@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
 
 import '../../controller/app_controller.dart';
 import '../../controller/instance.dart';
 import '../../core/constants.dart';
 import '../home/home_sheets.dart';
 import '../theme.dart';
+import '../usage_history_page.dart';
 import 'advanced_settings_page.dart';
 import 'apps_page.dart';
 
@@ -151,7 +153,36 @@ class SettingsPage extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('تنظیمات')),
+      appBar: AppBar(
+        title: const Text('تنظیمات'),
+        actions: [
+          // صندوق پیام‌ها — با نقطه‌ی خوانده‌نشده
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.mail_rounded, size: 22),
+                tooltip: 'پیام‌ها و اعلان‌ها',
+                onPressed: () => showInboxSheet(context),
+              ),
+              if (c.hasUnreadMessages || c.availableVersion.isNotEmpty)
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: kAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: controller,
         builder: (context, _) => ListView(
@@ -178,6 +209,11 @@ class SettingsPage extends StatelessWidget {
                     icon: Icon(Icons.dark_mode_rounded),
                   ),
                   ButtonSegment(
+                    value: AppThemeModeSetting.amoled,
+                    label: Text('سیاه'),
+                    icon: Icon(Icons.contrast_rounded),
+                  ),
+                  ButtonSegment(
                     value: AppThemeModeSetting.light,
                     label: Text('روشن'),
                     icon: Icon(Icons.light_mode_rounded),
@@ -186,6 +222,66 @@ class SettingsPage extends StatelessWidget {
                 selected: {c.themeMode},
                 onSelectionChanged: (val) => c.setTheme(val.first),
               ),
+            ),
+            const SizedBox(height: 8),
+            // انتخاب رنگ accent (وقتی Material You خاموش است)
+            Opacity(
+              opacity: c.useMaterialYou ? 0.45 : 1.0,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                ),
+                child: Row(
+                  children: [
+                    const Text('رنگ برنامه',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    for (var i = 0; i < kAccentChoices.length; i++)
+                      GestureDetector(
+                        onTap: c.useMaterialYou
+                            ? null
+                            : () => c.updateSetting(
+                                () => c.accentIndex = i),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(kAccentChoices[i].$2),
+                              border: Border.all(
+                                color: c.accentIndex == i &&
+                                        !c.useMaterialYou
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                    : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _switchTile(
+              context,
+              icon: Icons.palette_rounded,
+              iconColor: accent,
+              title: 'رنگ هماهنگ با سیستم (Material You)',
+              subtitle:
+                  'روی اندروید ۱۲+ رنگ برنامه از والپیپر شما گرفته می‌شود',
+              value: c.useMaterialYou,
+              onChanged: (v) => c.updateSetting(() => c.useMaterialYou = v),
             ),
             _sectionTitle('اندازهٔ ظاهر برنامه'),
             Container(
@@ -307,6 +403,14 @@ class SettingsPage extends StatelessWidget {
             _settingsCard([
               _tile(
                 context,
+                icon: Icons.cell_tower_rounded,
+                iconColor: accent,
+                title: 'پروفایل آماده اپراتورها',
+                subtitle: 'تنظیم خودکار Fragment و DNS با یک لمس',
+                onTap: () => showCarrierPresetSheet(context),
+              ),
+              _tile(
+                context,
                 icon: Icons.apps_rounded,
                 iconColor: accent,
                 title: 'برنامه‌های خارج از VPN (Split Tunneling)',
@@ -353,6 +457,17 @@ class SettingsPage extends StatelessWidget {
                 value: c.autoConnectOnBoot,
                 onChanged: (v) =>
                     c.updateSetting(() => c.autoConnectOnBoot = v),
+              ),
+              _switchTile(
+                context,
+                icon: Icons.wifi_find_rounded,
+                iconColor: accent,
+                title: 'اتصال خودکار به شبکه',
+                subtitle:
+                    'وقتی به Wi-Fi یا دیتای موبایل وصل شدید، برنامه خودکار متصل شود',
+                value: c.autoConnectUnsafe,
+                onChanged: (v) =>
+                    c.updateSetting(() => c.autoConnectUnsafe = v),
               ),
               _switchTile(
                 context,
@@ -427,8 +542,68 @@ class SettingsPage extends StatelessWidget {
                 onTap: c.importBackupClipboard,
               ),
             ], context),
+            _sectionTitle('امنیت'),
+            _settingsCard([
+              _switchTile(
+                context,
+                icon: Icons.fingerprint_rounded,
+                iconColor: accent,
+                title: 'قفل برنامه با اثر انگشت',
+                subtitle:
+                    'ورود به برنامه نیازمند تأیید بیومتریک یا PIN دستگاه می‌شود',
+                value: c.lockWithBiometric,
+                onChanged: (v) async {
+                  if (v) {
+                    // قبل از فعال‌سازی، دسترسی بیومتریک بررسی می‌شود
+                    try {
+                      final auth = LocalAuthentication();
+                      final can = await auth.canCheckBiometrics;
+                      final device = await auth.isDeviceSupported();
+                      if (!(can || device)) {
+                        if (context.mounted) {
+                          controller.showSnack(
+                              'قفل بیومتریک روی این دستگاه فعال نیست');
+                        }
+                        return;
+                      }
+                    } catch (_) {}
+                  }
+                  if (context.mounted) {
+                    await controller
+                        .updateSetting(() => c.lockWithBiometric = v);
+                  }
+                },
+              ),
+              _tile(
+                context,
+                icon: Icons.security_rounded,
+                iconColor: accent,
+                title: 'Kill Switch (قطع اینترنت بدون VPN)',
+                subtitle:
+                    'Always-on و Block without VPN را در تنظیمات VPN سیستم فعال کنید',
+                trailing: const Icon(Icons.open_in_new_rounded, size: 16),
+                onTap: () async {
+                  try {
+                    await kQuickControlsChannel
+                        .invokeMethod('openVpnSettings');
+                  } catch (_) {
+                    controller.showSnack(
+                        'باز کردن تنظیمات VPN ممکن نشد — دستی از Settings اندروید باز کنید');
+                  }
+                },
+              ),
+            ], context),
             _sectionTitle('اطلاعات و پشتیبانی'),
             _settingsCard([
+              _tile(
+                context,
+                icon: Icons.bar_chart_rounded,
+                iconColor: accent,
+                title: 'نمودار مصرف داده',
+                subtitle: 'مصرف ترافیک ۷ روز اخیر',
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const UsageHistoryPage())),
+              ),
               _tile(
                 context,
                 icon: Icons.system_update_rounded,

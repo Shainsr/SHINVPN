@@ -8,6 +8,10 @@ pluginManagement {
     }
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
     repositories {
+        // میرورهای جایگزین برای شبکه‌هایی که dl.google.com در دسترس نیست
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/public")
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
         google()
         mavenCentral()
         gradlePluginPortal()

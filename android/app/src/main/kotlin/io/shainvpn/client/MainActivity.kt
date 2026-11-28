@@ -12,13 +12,14 @@ import androidx.core.content.FileProvider
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.Locale
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity برای پشتیبانی از قفل بیومتریک (local_auth) لازم است.
+class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val CHANNEL = "io.shainvpn.client/quick_controls"
         const val ACTION_QUICK_TOGGLE_VPN = "io.shainvpn.client.ACTION_QUICK_TOGGLE_VPN"
@@ -26,6 +27,7 @@ class MainActivity : FlutterActivity() {
         const val PREFS_NAME = "FlutterSharedPreferences"
         var activeChannel: MethodChannel? = null
         var pendingAction: String? = null
+        var pendingFileImport: String? = null
     }
 
     private val disconnectReceiver = object : BroadcastReceiver() {
@@ -81,6 +83,15 @@ class MainActivity : FlutterActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        // باز کردن فایل کانفیگ/اشتراک با «Open with SHIN»
+        if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
+            try {
+                contentResolver.openInputStream(intent.data!!)?.use { stream ->
+                    pendingFileImport = stream.bufferedReader().use { it.readText() }
+                }
+            } catch (_: Exception) {}
+            return
+        }
         if (intent.action == ACTION_SAFE_DISCONNECT_VPN ||
             intent.getBooleanExtra("safe_disconnect_vpn", false)
         ) {
@@ -140,6 +151,21 @@ class MainActivity : FlutterActivity() {
                 }
                 "scanQrCode" -> {
                     startQrScanner(result)
+                }
+                "takePendingFileImport" -> {
+                    val text = pendingFileImport
+                    pendingFileImport = null
+                    result.success(text)
+                }
+                "openVpnSettings" -> {
+                    try {
+                        val i = Intent(Settings.ACTION_VPN_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("OPEN_FAILED", e.message ?: "failed", null)
+                    }
                 }
                 else -> result.notImplemented()
             }

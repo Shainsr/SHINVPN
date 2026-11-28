@@ -34,6 +34,26 @@ String fmtDurationClock(Duration d) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
+/// متن هشدار انقضای اشتراک — فقط برای ۳ روز آخر یا منقضی (برای بج قرمز).
+String expiryBadge(int expireSec, DateTime now) {
+  if (expireSec <= 0) return '';
+  final days =
+      DateTime.fromMillisecondsSinceEpoch(expireSec * 1000)
+          .difference(now)
+          .inDays;
+  if (days < 0) return 'منقضی شده';
+  if (days == 0) return 'امروز منقضی می‌شود';
+  if (days <= 3) return 'انقضا در $days روز';
+  return '';
+}
+
+/// نام روز هفته به فارسی (دوشنبه=۰ … یکشنبه=۶).
+const List<String> kWeekdayNamesFa = [
+  'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه',
+];
+
+String weekdayNameFa(DateTime t) => kWeekdayNamesFa[t.weekday - 1];
+
 /// مقایسهٔ نسخه‌های سه‌قسمتی (۱٫۲٫۱۰ > ۱٫۲٫۹). true یعنی remote جدیدتر است.
 bool isNewerVersion(String remote, String local) {
   List<int> parts(String v) => v

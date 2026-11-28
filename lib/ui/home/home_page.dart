@@ -42,6 +42,8 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _bootstrap() async {
     await controller.init();
+    unawaited(controller.startNetworkWatcher());
+    unawaited(controller.consumePendingFileImport());
     await _maybeShowOnboarding();
   }
 

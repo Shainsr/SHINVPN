@@ -1,5 +1,9 @@
 allprojects {
     repositories {
+        // میرورهای جایگزین: در شبکه‌هایی که dl.google.com در دسترس نیست
+        // (ایران و برخی ISPها) بیلد بدون شکست ادامه پیدا می‌کند.
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/public")
         google()
         mavenCentral()
     }

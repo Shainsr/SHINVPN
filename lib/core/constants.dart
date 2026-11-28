@@ -11,11 +11,15 @@ const MethodChannel kQuickControlsChannel =
 
 /// نسخهٔ فعلی برنامه؛ در CI از طریق --dart-define تزریق می‌شود.
 const String kAppVersion =
-    String.fromEnvironment('APP_VERSION', defaultValue: '1.2.0');
+    String.fromEnvironment('APP_VERSION', defaultValue: '1.3.0');
 
 const String kUpdateRepo = 'Shainsr/happvpn';
 
 const String kDefaultPingUrl = 'https://www.gstatic.com/generate_204';
+
+/// فایل ۲۵ مگابایتی برای تست سرعت داخل تونل.
+const String kSpeedTestUrl =
+    'https://speed.cloudflare.com/__down?bytes=25000000';
 
 /// User-Agentهای امتحان‌شده به ترتیب برای دریافت اشتراک.
 final List<String> kUserAgents = [
@@ -44,13 +48,23 @@ const List<String> kSupportedSchemes = [
 /// ضریب بزرگ‌نمایی متن برای سه سطح اندازهٔ رابط (کوچک، متوسط، بزرگ).
 const List<double> kUiScaleFactors = [0.85, 1.0, 1.15];
 
+/// پالت رنگ‌های accent قابل انتخاب (نام، ARGB).
+const List<(String, int)> kAccentChoices = [
+  ('بنفش', 0xFF4F46E5),
+  ('آبی', 0xFF2563EB),
+  ('سبز', 0xFF10B981),
+  ('نارنجی', 0xFFF59E0B),
+  ('صورتی', 0xFFEC4899),
+];
+
 enum PingMode { real }
 
 extension PingModeLabel on PingMode {
   String get label => 'پینگ واقعی';
 }
 
-enum AppThemeModeSetting { system, dark, light }
+/// amoled = تیرهٔ سیاهِ خالص برای پنل‌های OLED.
+enum AppThemeModeSetting { system, dark, light, amoled }
 
 // ---------------------------------------------------------------------------
 // فیلتر برنامه‌های ایرانی برای Split Tunneling خودکار
