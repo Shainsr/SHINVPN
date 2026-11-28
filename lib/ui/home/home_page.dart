@@ -13,6 +13,7 @@ import '../../models/server_item.dart';
 import '../../models/subscription_item.dart';
 import '../onboarding.dart';
 import '../theme.dart';
+import 'home_sheets.dart';
 import 'home_widgets.dart';
 
 /// کلید ScaffoldMessenger برای نمایش toast از داخل کنترلر بدون context.
@@ -119,11 +120,6 @@ class _HomePageState extends State<HomePage> {
       grouped.putIfAbsent(server.subId, () => <ServerItem>[]).add(server);
     }
 
-    // علاقه‌مندی‌ها همیشه بالای لیست
-    final favServers = filtered.where(c.isFav).toList();
-    if (favServers.isNotEmpty) {
-      _addGroup(rows, id: 'favorites', title: '⭐ علاقه‌مندی‌ها', servers: favServers);
-    }
     final manual = grouped['manual'] ?? const <ServerItem>[];
     if (manual.isNotEmpty) {
       _addGroup(rows, id: 'manual', title: 'سرورهای دستی', servers: manual);
@@ -213,7 +209,10 @@ class _HomePageState extends State<HomePage> {
       case final CountryHeaderRow ch:
         return CountryTile(code: ch.code, count: ch.count);
       case final ServerRow sr:
-        return ServerTile(server: sr.server, last: sr.last);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: ServerTile(server: sr.server, last: sr.last),
+        );
     }
   }
 
@@ -224,7 +223,32 @@ class _HomePageState extends State<HomePage> {
       builder: (context, _) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final rows = _buildRows();
+        final hasDot =
+            controller.hasUnreadMessages || controller.availableVersion.isNotEmpty;
         return Scaffold(
+          bottomNavigationBar: NavigationBar(
+            height: 62,
+            selectedIndex: 0,
+            onDestinationSelected: (i) {
+              if (i == 1) openSettings(context);
+            },
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.dns_outlined),
+                selectedIcon: Icon(Icons.dns_rounded),
+                label: 'سرورها',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: hasDot,
+                  smallSize: 7,
+                  child: const Icon(Icons.settings_outlined),
+                ),
+                selectedIcon: const Icon(Icons.settings_rounded),
+                label: 'تنظیمات',
+              ),
+            ],
+          ),
           body: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -241,18 +265,23 @@ class _HomePageState extends State<HomePage> {
                       ],
               ),
             ),
-            child: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _TextPatternPainter(
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SafeArea(
               child: Column(
                 children: [
                   HomeHeader(),
-                  if (controller.isTestingAll)
-                    LinearProgressIndicator(
-                      value: controller.pingTestsTotal == 0
-                          ? null
-                          : controller.pingTestsCompleted /
-                              controller.pingTestsTotal,
-                      minHeight: 2,
-                    ),
                   Expanded(
                     child: ListView.builder(
                       physics: const AlwaysScrollableScrollPhysics(
@@ -265,10 +294,52 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
+              ),
+              ],
             ),
           ),
         );
       },
     );
   }
+}
+
+/// الگوی نوشته‌مانند پس‌زمینه (SHIN VPN و کلمات کوتاه، کم‌رنگ).
+class _TextPatternPainter extends CustomPainter {
+  final Color color;
+  const _TextPatternPainter(this.color);
+
+  static const _words = ['SHIN', 'VPN', 'FAST', 'SAFE', 'PRIVATE'];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tp = TextPainter(textDirection: TextDirection.ltr);
+    var y = -10.0;
+    var row = 0;
+    while (y < size.height) {
+      var x = row.isEven ? 0.0 : -48.0;
+      var i = row;
+      while (x < size.width) {
+        tp.text = TextSpan(
+          text: _words[i % _words.length],
+          style: TextStyle(
+            color: color,
+            fontSize: 30,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 4,
+          ),
+        );
+        tp.layout();
+        tp.paint(canvas, Offset(x, y));
+        x += tp.width + 36;
+        i++;
+      }
+      y += 64;
+      row++;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TextPatternPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

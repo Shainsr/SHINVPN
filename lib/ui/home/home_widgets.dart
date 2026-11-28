@@ -131,35 +131,6 @@ class HomeHeader extends StatelessWidget {
             tooltip: 'افزودن سرور یا اشتراک',
             onPressed: () => showAddChooser(context),
           ),
-          // تنظیمات — نقطه‌ی قرمز یعنی پیام/بروزرسانی جدید
-          ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  icon: Icon(Icons.settings_rounded,
-                      size: 24, color: iconColor),
-                  tooltip: 'تنظیمات',
-                  onPressed: () => openSettings(context),
-                ),
-                if (controller.hasUnreadMessages ||
-                    controller.availableVersion.isNotEmpty)
-                  Positioned(
-                    right: 10,
-                    bottom: 10,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -192,87 +163,220 @@ class TopArea extends StatelessWidget {
             : connecting
                 ? 'در حال اتصال…'
                 : 'قطع';
+    final server = c.selectedServer;
+    final showServer = connected && server != null;
 
     return Column(
       children: [
-        const SizedBox(height: 4),
-        Center(
-          child: PowerButton(
-            connected: connected,
-            connecting: connecting,
-            onTap: () => controller.toggleVpn(),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _cardSurface(context),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: _cardBorder(context)),
           ),
-        ),
-        const SizedBox(height: 16),
-        // وضعیت اتصال — با رنگ متناسب
-        AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 350),
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: statusColor,
-            fontFamily: 'Vazirmatn',
-          ),
-          child: Text(statusTitle),
-        ),
-        if (connected && c.selectedServer != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              c.selectedServer!.remark,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: _isDark(context) ? Colors.white60 : Colors.black54,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  // دکمهٔ اتصال: کوچک‌شده و مقیاس‌پذیر
+                  SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: FittedBox(
+                      child: PowerButton(
+                        connected: connected,
+                        connecting: connecting,
+                        onTap: () => controller.toggleVpn(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 350),
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: statusColor,
+                            fontFamily: 'Vazirmatn',
+                          ),
+                          child: Text(statusTitle),
+                        ),
+                        const SizedBox(height: 6),
+                        if (showServer) ...[
+                          Text(
+                            '${flagOf(server.countryCode)}  ${server.remark}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${kCountryNames[server.countryCode.toUpperCase()] ?? server.countryCode}'
+                            ' · ${server.protocol.toUpperCase()}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: _isDark(context)
+                                  ? Colors.white54
+                                  : Colors.black45,
+                            ),
+                          ),
+                        ] else if (!connecting && c.servers.isNotEmpty)
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: c.isFindingFastest
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child:
+                                        CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.bolt_rounded,
+                                    size: 16, color: kAccent),
+                            label: Text(
+                              c.isFindingFastest
+                                  ? 'در حال تست سریع…'
+                                  : 'اتصال هوشمند',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            onPressed: c.isFindingFastest
+                                ? null
+                                : () => c.smartConnect(),
+                          )
+                        else
+                          Text(
+                            'برای اتصال دکمه را بزنید',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: _isDark(context)
+                                  ? Colors.white54
+                                  : Colors.black45,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ),
+              if (showServer) ...[
+                const SizedBox(height: 12),
+                Container(height: 1, color: _cardBorder(context)),
+                const SizedBox(height: 8),
+                const _LiveStatsRow(),
+              ],
+            ],
           ),
-        // چیپ اتصال هوشمند — فقط وقتی آمادهٔ اتصال است
-        if (!connected && !connecting && c.servers.isNotEmpty)
+        ),
+        if (c.hasSleepTimer)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: ActionChip(
-              avatar: c.isFindingFastest
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.bolt_rounded,
-                      size: 17, color: kAccent),
+              avatar: const Icon(Icons.bedtime_rounded,
+                  size: 16, color: kAccent),
               label: Text(
-                c.isFindingFastest ? 'در حال تست سریع…' : 'اتصال هوشمند',
+                'قطع خودکار تا ${fmtDurationClock(c.sleepRemaining)}',
                 style: const TextStyle(fontSize: 12),
               ),
-              onPressed:
-                  c.isFindingFastest ? null : () => c.smartConnect(),
+              onPressed: () => showSleepTimerSheet(context),
             ),
           ),
-        if (c.hasSleepTimer)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: ActionChip(
-                avatar: const Icon(Icons.bedtime_rounded,
-                    size: 16, color: kAccent),
-                label: Text(
-                  'قطع خودکار تا ${fmtDurationClock(c.sleepRemaining)}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onPressed: () => showSleepTimerSheet(context),
+      ],
+    );
+  }
+}
+
+/// ردیف آمار زنده: دانلود / آپلود / پینگ (با لمس، پینگ دوباره گرفته می‌شود).
+class _LiveStatsRow extends StatelessWidget {
+  const _LiveStatsRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<V2RayStatus>(
+      valueListenable: controller.engine.status,
+      builder: (context, st, _) {
+        return Row(
+          children: [
+            Expanded(
+              child: SpeedItem(
+                icon: Icons.arrow_downward_rounded,
+                color: kAccent,
+                speedText: fmtSpeed(st.downloadSpeed),
+                totalText: fmtBytes(st.download),
               ),
             ),
-          ),
-        if (connected && c.selectedServer != null) ...[
-          const SizedBox(height: 14),
-          ConnectedServerCard(server: c.selectedServer!),
-        ],
-        if (connected) ...[
-          const SizedBox(height: 12),
-          const LiveStatsCard(),
-        ],
-      ],
+            Container(width: 1, height: 28, color: _cardBorder(context)),
+            Expanded(
+              child: SpeedItem(
+                icon: Icons.arrow_upward_rounded,
+                color: const Color(0xFF10B981),
+                speedText: fmtSpeed(st.uploadSpeed),
+                totalText: fmtBytes(st.upload),
+              ),
+            ),
+            Container(width: 1, height: 28, color: _cardBorder(context)),
+            const Expanded(child: _PingTile()),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PingTile extends StatelessWidget {
+  const _PingTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final ms = c.livePingMs;
+    final busy = c.livePingBusy;
+    final color = busy
+        ? kAccent
+        : (ms != null && ms < 0 ? kBadRed : pingBadgeColor(ms));
+    final label = busy
+        ? '…'
+        : ms == null
+            ? '—'
+            : ms < 0
+                ? 'قطع'
+                : '$ms ms';
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: busy ? null : () => c.refreshLivePing(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.bolt_rounded, size: 15, color: color),
+                const SizedBox(width: 3),
+                Text(
+                  label,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            const Text('Ping',
+                style: TextStyle(fontSize: 10.5, color: kMutedText)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -863,19 +967,6 @@ class ServerToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final codes = <String>{};
-    for (final s in c.servers) {
-      final code = s.countryCode.trim().toUpperCase();
-      if (code.length == 2 && code != '??') codes.add(code);
-    }
-    final sortedCodes = codes.toList()
-      ..sort((a, b) => (kCountryNames[a] ?? a).compareTo(kCountryNames[b] ?? b));
-
-    final failedCount = c.servers.where((s) {
-      final p = s.pingFor(PingMode.real);
-      return p != null && p <= 0 && s.id != c.selectedServerId;
-    }).length;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -884,7 +975,7 @@ class ServerToolbar extends StatelessWidget {
           Row(
             children: [
               // تست پینگ همهٔ سرورها — با پیشرفت دایره‌ای هنگام تست
-              IconButton.filledTonal(
+              IconButton(
                 tooltip: 'تست پینگ همه‌ی سرورها',
                 icon: c.isTestingAll
                     ? SizedBox(
@@ -900,50 +991,7 @@ class ServerToolbar extends StatelessWidget {
                     : const Icon(Icons.speed_rounded, size: 20),
                 onPressed: c.isTestingAll ? null : () => c.testAllPings(),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 38,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 2),
-                        child: ChoiceChip(
-                          label: Text('همه (${c.servers.length})',
-                              style: const TextStyle(fontSize: 12)),
-                          selected: c.countryFilter == 'ALL',
-                          onSelected: (_) => c.setCountryFilter('ALL'),
-                        ),
-                      ),
-                      for (final code in sortedCodes)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-                            label: Text(
-                              '${flagOf(code)} ${kCountryNames[code] ?? code}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            selected: c.countryFilter == code,
-                            onSelected: (_) => c.setCountryFilter(
-                                c.countryFilter == code ? 'ALL' : code),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (failedCount > 0) ...[
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: 'حذف $failedCount سرور خطا/تایم‌اوت',
-                  icon: const Icon(Icons.auto_delete_outlined, size: 20),
-                  onPressed: () {
-                    final removed = c.removeFailedServers();
-                    c.showSnack('$removed سرور خراب از لیست حذف شد');
-                  },
-                ),
-              ],
+              const Spacer(),
             ],
           ),
         ],
@@ -1081,10 +1129,6 @@ class GroupHeader extends StatelessWidget {
                   if (v == 'sort') {
                     c.toggleGroupSorted(row.id);
                   }
-                  if (v == 'country') {
-                    await c.toggleGroupByCountry(
-                        row.id, c.serversForGroup(row.id));
-                  }
                   if (sub != null && v == 'pin') {
                     sub.pinned = !sub.pinned;
                     c.rebuild();
@@ -1119,12 +1163,6 @@ class GroupHeader extends StatelessWidget {
                     child: Text(row.sorted
                         ? 'بازگشت به ترتیب اولیه'
                         : 'مرتب‌سازی بر اساس پینگ'),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'country',
-                    child: Text(row.byCountry
-                        ? 'گروه‌بندی: بدون کشور'
-                        : 'گروه‌بندی: بر اساس کشور'),
                   ),
                   if (sub != null) ...[
                     PopupMenuItem<String>(
@@ -1192,7 +1230,7 @@ class UsageBarTile extends StatelessWidget {
     }
     return Container(
       color: scheme.primary.withValues(alpha: 0.05),
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
       child: Row(
         children: [
           Expanded(child: UsageBar(ratio: ratio, text: usageText)),
@@ -1216,7 +1254,7 @@ class UsageBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      height: 22,
+      height: 16,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
@@ -1238,7 +1276,7 @@ class UsageBar extends StatelessWidget {
             text,
             textDirection: TextDirection.ltr,
             style:
-                const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -1295,142 +1333,302 @@ Color pingBadgeColor(int? ping) {
   return kBadRed;
 }
 
-class ServerTile extends StatelessWidget {
+class ServerTile extends StatefulWidget {
   final ServerItem server;
   final bool last;
   const ServerTile({super.key, required this.server, required this.last});
 
   @override
+  State<ServerTile> createState() => _ServerTileState();
+}
+
+class _ServerTileState extends State<ServerTile> {
+  static const double _actionsW = 168; // کشیدن به چپ: QR / اشتراک / ادیت
+  static const double _deleteW = 84; // کشیدن به راست: حذف
+
+  double _dx = 0;
+
+  void _snap(double to) => setState(() => _dx = to);
+
+  void _onDragEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (_dx > _deleteW * 0.5 || v > 400) {
+      _snap(_deleteW);
+    } else if (_dx < -_actionsW * 0.5 || v < -400) {
+      _snap(-_actionsW);
+    } else {
+      _snap(0);
+    }
+  }
+
+  void _closeThen(VoidCallback action) {
+    _snap(0);
+    action();
+  }
+
+  String get _payload => widget.server.rawUrl.isNotEmpty
+      ? widget.server.rawUrl
+      : widget.server.fullJsonConfig;
+
+  @override
   Widget build(BuildContext context) {
     final c = controller;
+    final server = widget.server;
     final isSelected = server.id == c.selectedServerId;
-    final isFav = c.isFav(server);
     final ping = server.pingFor(PingMode.real);
     final badgeColor = pingBadgeColor(ping);
     final isDark = _isDark(context);
     final primary = Theme.of(context).colorScheme.primary;
-    final selectedBg = primary.withValues(alpha: isDark ? 0.14 : 0.08);
-    final indicatorColor = primary;
-    final divider = _cardBorder(context);
-    final isBusy = server.isPinging;
+    final base = homeBgTop(context,
+        amoled: isDark && c.themeMode == AppThemeModeSetting.amoled);
+    final bg = isSelected
+        ? Color.alphaBlend(primary.withValues(alpha: isDark ? 0.14 : 0.08), base)
+        : base;
 
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Material(
-        color: isSelected ? selectedBg : Colors.transparent,
-        child: InkWell(
-          onLongPress: () => showServerActionsSheet(context, server),
-          onTap: () => c.selectServer(server),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border(
-                left: isSelected
-                    ? BorderSide(color: indicatorColor, width: 3.5)
-                    : BorderSide.none,
-                bottom: last
-                    ? BorderSide.none
-                    : BorderSide(color: divider, width: 1),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Stack(
+      children: [
+        // لایهٔ زیر: حذف (کشیدن به راست) در لبهٔ چپ
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: _deleteW,
+          child: Material(
+            color: kBadRed,
+            child: InkWell(
+              onTap: () => _closeThen(() => c.deleteServer(server)),
+              child: const Center(
+                child: Icon(Icons.delete_outline_rounded,
+                    color: Colors.white, size: 24),
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+          ),
+        ),
+        // اکشن‌ها (کشیدن به چپ) در لبهٔ راست
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: _actionsW,
+          child: ColoredBox(
+            color: base,
             child: Row(
               children: [
-                // پرچم کشور + نشانگر سرور انتخاب‌شده
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Text(flagOf(server.countryCode),
-                        style: const TextStyle(fontSize: 22)),
-                    if (isSelected)
-                      Positioned(
-                        right: -6,
-                        bottom: -4,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: kSuccessGreen,
-                            border: Border.all(
-                              color: Theme.of(context).scaffoldBackgroundColor,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                _SwipeAction(
+                  icon: Icons.qr_code_2_rounded,
+                  color: primary,
+                  onTap: () => _closeThen(() => showQrShareSheet(
+                      context, 'QR Code سرور', server.remark, _payload)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        server.remark,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        server.protocol.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 0.5,
-                          color: isDark ? Colors.white38 : Colors.black38,
-                        ),
-                      ),
-                    ],
-                  ),
+                _SwipeAction(
+                  icon: Icons.link_rounded,
+                  color: primary,
+                  onTap: () => _closeThen(() {
+                    Clipboard.setData(ClipboardData(text: _payload));
+                    c.showSnack('لینک سرور کپی شد');
+                  }),
                 ),
-                // بج پینگ گرد — سبز/کهربایی/قرمز
-                if (isBusy)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else if (ping != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      ping <= 0 ? 'خطا' : '$ping ms',
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: badgeColor,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 4),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 38, height: 38),
-                  icon: Icon(
-                    isFav ? Icons.star_rounded : Icons.star_border_rounded,
-                    size: 24,
-                    color: isFav ? primary : kMutedText.withValues(alpha: 0.6),
-                  ),
-                  onPressed: () => c.toggleFavorite(server),
+                _SwipeAction(
+                  icon: Icons.edit_note_rounded,
+                  color: primary,
+                  onTap: () =>
+                      _closeThen(() => showJsonEditorSheet(context, server)),
                 ),
               ],
             ),
           ),
         ),
+        // لایهٔ رو: خود ردیف سرور که کشیده می‌شود
+        Transform.translate(
+          offset: Offset(_dx, 0),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: (d) => setState(() {
+              _dx = (_dx + d.delta.dx).clamp(-_actionsW, _deleteW).toDouble();
+            }),
+            onHorizontalDragEnd: _onDragEnd,
+            child: Material(
+              color: bg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: _cardBorder(context)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  if (_dx != 0) {
+                    _snap(0);
+                  } else {
+                    c.selectServer(server);
+                  }
+                },
+                onLongPress: () => showServerActionsSheet(context, server),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: isSelected
+                            ? BorderSide(color: primary, width: 3.5)
+                            : BorderSide.none,
+                        bottom: BorderSide.none,
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    child: Row(
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Text(flagOf(server.countryCode),
+                                style: const TextStyle(fontSize: 22)),
+                            if (isSelected)
+                              Positioned(
+                                right: -6,
+                                bottom: -4,
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: kSuccessGreen,
+                                    border: Border.all(color: base, width: 1.5),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                server.remark,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                server.protocol.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: 0.5,
+                                  color:
+                                      isDark ? Colors.white38 : Colors.black38,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (server.isPinging)
+                          const _PingDots()
+                        else if (ping != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: badgeColor.withValues(alpha: 0.13),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              ping <= 0 ? 'خطا' : '$ping ms',
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: badgeColor,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+    );
+  }
+}
+
+class _SwipeAction extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _SwipeAction({required this.icon, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Center(child: Icon(icon, color: color, size: 22)),
       ),
     );
   }
 }
 
+/// سه نقطهٔ در حال تپش به‌جای اسپینر: یعنی پینگ این سرور در حال گرفتن است.
+class _PingDots extends StatefulWidget {
+  const _PingDots();
+
+  @override
+  State<_PingDots> createState() => _PingDotsState();
+}
+
+class _PingDotsState extends State<_PingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            final t = (_anim.value - i * 0.2) % 1.0;
+            final wave = 1 - (2 * t - 1).abs(); // 0 → 1 → 0
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Transform.scale(
+                scale: 0.6 + 0.4 * wave,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color.withValues(alpha: 0.3 + 0.7 * wave),
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+}

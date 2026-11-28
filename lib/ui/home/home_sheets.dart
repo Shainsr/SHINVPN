@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../controller/app_controller.dart';
 import '../../controller/instance.dart';
 import '../../models/server_item.dart';
+import '../../core/routing_presets.dart';
 import '../../models/subscription_item.dart';
 import '../../parsing/import_engine.dart';
 import '../settings/settings_entry.dart';
@@ -385,6 +386,7 @@ Future<void> showCustomRoutingSheet(BuildContext context) async {
                 ),
               ),
             ),
+            const _RoutingPresetsList(),
             const SizedBox(height: 14),
             Row(
               children: [
@@ -1037,38 +1039,50 @@ Future<void> openSettings(BuildContext context) async {
   );
 }
 
-Future<bool> ensureSettingsUnlocked(BuildContext context) async {
-  final c = controller;
-  if (c.settingsPin.isEmpty || c.settingsUnlocked) return true;
-  final ctrl = TextEditingController();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('رمز تنظیمات'),
-      content: TextField(
-        controller: ctrl,
-        obscureText: true,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(hintText: 'PIN'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('انصراف'),
+Future<bool> ensureSettingsUnlocked(BuildContext context) async => true;
+
+/// فهرست قوانین روتینگ آماده؛ همه به‌صورت پیش‌فرض خاموش‌اند.
+class _RoutingPresetsList extends StatefulWidget {
+  const _RoutingPresetsList();
+
+  @override
+  State<_RoutingPresetsList> createState() => _RoutingPresetsListState();
+}
+
+class _RoutingPresetsListState extends State<_RoutingPresetsList> {
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 6, bottom: 2),
+          child: Text('قوانین آماده',
+              style: TextStyle(fontWeight: FontWeight.w700)),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, ctrl.text == c.settingsPin),
-          child: const Text('ورود'),
+        const Text(
+          'Domain strategy: IPIfNonMatch • همه‌ی قوانین به‌صورت پیش‌فرض خاموش',
+          style: TextStyle(fontSize: 11, color: Colors.grey),
         ),
+        for (final p in kRoutingPresets)
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(p.name, style: const TextStyle(fontSize: 13)),
+            subtitle: Text(
+              p.summary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            value: c.enabledRoutingPresets.contains(p.id),
+            onChanged: (v) async {
+              await c.setRoutingPreset(p.id, v);
+              if (mounted) setState(() {});
+            },
+          ),
       ],
-    ),
-  );
-  if (ok == true) {
-    c.settingsUnlocked = true;
-    return true;
+    );
   }
-  if (ok == false && ctrl.text.isNotEmpty) {
-    c.showSnack('رمز اشتباه است');
-  }
-  return false;
 }

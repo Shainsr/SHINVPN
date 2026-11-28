@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/constants.dart';
+import '../core/routing_presets.dart';
 import '../parsing/link_parser.dart';
 import '../models/server_item.dart';
 
@@ -20,6 +21,7 @@ class ConfigOptions {
   final String fragmentInterval;
   final List<String> customDirectIps;
   final List<String> customDirectDomains;
+  final Set<String> enabledPresets;
 
   const ConfigOptions({
     required this.selectedDns,
@@ -35,6 +37,7 @@ class ConfigOptions {
     required this.fragmentInterval,
     required this.customDirectIps,
     required this.customDirectDomains,
+    this.enabledPresets = const <String>{},
   });
 }
 
@@ -280,6 +283,19 @@ String buildCustomizedConfig(String rawJson, ConfigOptions o) {
           'outboundTag': 'direct'
         });
       }
+    }
+
+    for (final preset in kRoutingPresets) {
+      if (!o.enabledPresets.contains(preset.id)) continue;
+      final rule = <String, dynamic>{'type': 'field'};
+      if (preset.ips.isNotEmpty) rule['ip'] = preset.ips;
+      if (preset.domains.isNotEmpty) rule['domain'] = preset.domains;
+      if (preset.port != null) rule['port'] = preset.port;
+      if (preset.network != null) rule['network'] = preset.network;
+      rule['outboundTag'] = preset.outbound == 'proxy'
+          ? mainProxyTag
+          : (preset.outbound == 'block' ? 'blackhole' : 'direct');
+      rules.add(rule);
     }
 
     rules.add({

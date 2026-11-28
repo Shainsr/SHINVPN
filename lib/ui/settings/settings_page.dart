@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:local_auth/local_auth.dart';
 
 import '../../controller/app_controller.dart';
 import '../../controller/instance.dart';
@@ -111,39 +110,6 @@ class SettingsPage extends StatelessWidget {
       trailing: trailing ?? const Icon(Icons.chevron_right_rounded, size: 20),
       onTap: onTap,
     );
-  }
-
-  Future<void> _setSettingsPin(BuildContext context) async {
-    final c = controller;
-    final ctrl = TextEditingController(text: c.settingsPin);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('رمز قفل تنظیمات'),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          decoration:
-              const InputDecoration(hintText: 'خالی بگذار تا حذف شود'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('انصراف'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('ذخیره'),
-          ),
-        ],
-      ),
-    );
-    if (result == null) return;
-    c.settingsPin = result;
-    await c.storage.setValue('x_pin', result);
-    c.rebuild();
-    c.showSnack(result.isEmpty ? 'قفل تنظیمات حذف شد' : 'رمز تنظیمات ذخیره شد');
   }
 
   @override
@@ -307,49 +273,6 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
-
-            // ---------------- امنیت ----------------
-            _sectionTitle('امنیت'),
-            _settingsCard([
-              _switchTile(
-                context,
-                icon: Icons.fingerprint_rounded,
-                iconColor: accent,
-                title: 'قفل برنامه با اثر انگشت',
-                subtitle:
-                    'ورود به برنامه نیازمند تأیید بیومتریک یا PIN دستگاه می‌شود',
-                value: c.lockWithBiometric,
-                onChanged: (v) async {
-                  if (v) {
-                    try {
-                      final auth = LocalAuthentication();
-                      final can = await auth.canCheckBiometrics;
-                      final device = await auth.isDeviceSupported();
-                      if (!(can || device)) {
-                        if (context.mounted) {
-                          controller.showSnack(
-                              'قفل بیومتریک روی این دستگاه فعال نیست');
-                        }
-                        return;
-                      }
-                    } catch (_) {}
-                  }
-                  if (context.mounted) {
-                    await controller
-                        .updateSetting(() => c.lockWithBiometric = v);
-                  }
-                },
-              ),
-              _tile(
-                context,
-                icon: Icons.lock_outline_rounded,
-                iconColor: accent,
-                title: c.settingsPin.isEmpty
-                    ? 'قفل تنظیمات با رمز'
-                    : 'تغییر یا حذف رمز تنظیمات',
-                onTap: () => _setSettingsPin(context),
-              ),
-            ], context),
 
             // ---------------- بروزرسانی و پشتیبان ----------------
             _sectionTitle('بروزرسانی و پشتیبان‌گیری'),
