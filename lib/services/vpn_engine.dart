@@ -6,8 +6,8 @@ import 'package:flutter_v2ray_client/flutter_v2ray.dart';
 /// پوشش نازک روی هستهٔ V2ray پلاگین.
 ///
 /// * وضعیت اتصال از طریق [status] و [state] به‌صورت ValueNotifier منتشر می‌شود.
-/// * در طول تست پینگ دسته‌ای ([pingCoreActive]) بروزرسانی وضعیت به UI منتقل
-///   نمی‌شود تا چراغ اتصال اصلی چشمک نزند؛ وضعیت خام در [_raw] نگه داشته می‌شود.
+/// * [serverDelay] همان سنجش بومی هسته (measureOutboundDelay) است —
+///   متدولوژی یکسان با v2rayNG برای «پینگ واقعی».
 class VpnEngine {
   final ValueNotifier<V2RayStatus> status =
       ValueNotifier<V2RayStatus>(V2RayStatus());
@@ -15,25 +15,15 @@ class VpnEngine {
 
   late final V2ray _v2ray = V2ray(onStatusChanged: _onStatus);
   V2RayStatus _raw = V2RayStatus();
-  bool pingCoreActive = false;
 
   bool get isConnected => state.value == 'CONNECTED';
   bool get isConnecting => state.value == 'CONNECTING';
 
   void _onStatus(V2RayStatus s) {
     _raw = s;
-    if (!pingCoreActive) {
-      // state اول به‌روز می‌شود تا listenerهای status همیشه state تازه ببینند.
-      state.value = s.state;
-      status.value = s;
-    }
-  }
-
-  /// تغییر وضعیت دستی (مثلاً DISCONNECTING هنگام قطع).
-  void overrideState(String s) {
-    _raw = V2RayStatus(state: s);
-    state.value = s;
-    status.value = _raw;
+    // state اول به‌روز می‌شود تا listenerهای status همیشه state تازه ببینند.
+    state.value = s.state;
+    status.value = s;
   }
 
   /// آخرین وضعیت خام حتی هنگام فعال بودن تست پینگ.
@@ -65,7 +55,18 @@ class VpnEngine {
 
   Future<void> stop() => _v2ray.stopV2Ray();
 
-  Future<int> connectedDelay(String url) => _v2ray.getConnectedServerDelay(url: url);
+  Future<int> connectedDelay(String url) =>
+      _v2ray.getConnectedServerDelay(url: url);
+
+  /// پینگ واقعی یک کانفیگ با هستهٔ Xray (بدون اجرای سرویس VPN).
+  Future<int> serverDelay(String config, String url) async {
+    try {
+      final ms = await _v2ray.getServerDelay(config: config, url: url);
+      return ms > 0 ? ms : -1;
+    } catch (_) {
+      return -1;
+    }
+  }
 
   Future<String> coreVersion() {
     try {
@@ -82,5 +83,12 @@ class VpnEngine {
       await Future.delayed(const Duration(milliseconds: 120));
     }
     return _raw.state == target;
+  }
+
+  /// تغییر وضعیت دستی (وقتی EventChannel به‌روزرسانی نمی‌کند یا هنگام قطع).
+  void overrideState(String s) {
+    _raw = V2RayStatus(state: s);
+    state.value = s;
+    status.value = _raw;
   }
 }

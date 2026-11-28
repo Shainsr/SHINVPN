@@ -100,18 +100,38 @@ class HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor =
         _isDark(context) ? Colors.white : const Color(0xFF1E293B);
+    final primary = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // عنوان مینیمال — سبک v2rayNG
+          Text(
+            'SHIN',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.2,
+              color: primary,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'VPN',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 2,
+              color: _isDark(context) ? Colors.white54 : Colors.black45,
+            ),
+          ),
+          const Spacer(),
           IconButton(
-            icon: Icon(Icons.add_rounded, size: 30, color: iconColor),
+            icon: Icon(Icons.add_rounded, size: 26, color: iconColor),
             tooltip: 'افزودن سرور یا اشتراک',
             onPressed: () => showAddChooser(context),
           ),
-          const Spacer(),
-          // تنظیمات — نقطه‌ی قرمز یعنی پیام/بروزرسانی جدید در صندوق پیام‌ها
+          // تنظیمات — نقطه‌ی قرمز یعنی پیام/بروزرسانی جدید
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) => Stack(
@@ -119,7 +139,7 @@ class HomeHeader extends StatelessWidget {
               children: [
                 IconButton(
                   icon: Icon(Icons.settings_rounded,
-                      size: 28, color: iconColor),
+                      size: 24, color: iconColor),
                   tooltip: 'تنظیمات',
                   onPressed: () => openSettings(context),
                 ),
@@ -129,10 +149,10 @@ class HomeHeader extends StatelessWidget {
                     right: 10,
                     bottom: 10,
                     child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: const BoxDecoration(
-                        color: kAccent,
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -230,22 +250,6 @@ class TopArea extends StatelessWidget {
           const SizedBox(height: 12),
           const LiveStatsCard(),
         ],
-        // دکمهٔ Hide everything
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => controller.updateSetting(
-              () => controller.hideServerList = !controller.hideServerList,
-            ),
-            child: Text(
-              c.hideServerList ? 'نمایش سرورها' : 'مخفی کردن همه',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: _isDark(context) ? Colors.white70 : Colors.black54,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -267,85 +271,56 @@ class PowerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = _isDark(context);
     final primary = Theme.of(context).colorScheme.primary;
-    final outerCircle = isDark
-        ? Color.alphaBlend(primary.withValues(alpha: 0.25), const Color(0xFF161B27))
-        : const Color(0xFFE5E7EB);
-    final innerCircle = isDark
-        ? Color.alphaBlend(primary.withValues(alpha: 0.25), const Color(0xFF161B27))
+    final circleBg = isDark
+        ? Color.alphaBlend(
+            primary.withValues(alpha: 0.22), const Color(0xFF141927))
         : Colors.white;
-    final powerIconColor = connected
+    final iconColor = connected
         ? primary
-        : (isDark ? const Color(0xFF111827) : const Color(0xFF3730A3));
-    final ringColor = primary;
+        : (isDark ? Colors.white70 : const Color(0xFF1E293B));
 
+    // مینیمال: یک حلقهٔ نازک + دایرهٔ داخلی — سبک Happ
     return GestureDetector(
       onTap: onTap,
       onLongPress: () => showQuickActionsSheet(context),
       child: SizedBox(
-        width: 210,
-        height: 210,
+        width: 190,
+        height: 190,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Container(
-              width: 204,
-              height: 204,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: ringColor.withValues(
-                    alpha: connected ? 1.0 : 0.55),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(2.2),
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? const Color(0xFF111827)
-                        : const Color(0xFFF4F5F8),
-                  ),
-                ),
+            SizedBox(
+              width: 186,
+              height: 186,
+              child: CircularProgressIndicator(
+                strokeWidth: connected ? 4 : 2.5,
+                strokeCap: StrokeCap.round,
+                value: connected ? 1.0 : (connecting ? null : 0.0),
+                color: primary.withValues(alpha: connected ? 1.0 : 0.45),
+                backgroundColor:
+                    primary.withValues(alpha: isDark ? 0.15 : 0.12),
               ),
             ),
-            if (connecting)
-              const SizedBox(
-                width: 204,
-                height: 204,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  color: kAccent,
-                ),
-              ),
             Container(
-              width: 170,
-              height: 170,
+              width: 156,
+              height: 156,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: outerCircle,
+                color: circleBg,
                 boxShadow: [
-                  BoxShadow(
-                    color: ringColor.withValues(
-                        alpha: isDark ? 0.35 : 0.15),
-                    blurRadius: 28,
-                    spreadRadius: 2,
-                  ),
+                  if (connected)
+                    BoxShadow(
+                      color: primary.withValues(alpha: isDark ? 0.28 : 0.18),
+                      blurRadius: 26,
+                      spreadRadius: 1,
+                    ),
                 ],
               ),
               child: Center(
-                child: Container(
-                  width: 126,
-                  height: 126,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: innerCircle,
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Icons.power_settings_new_rounded,
-                      size: 56,
-                      color: powerIconColor,
-                    ),
-                  ),
+                child: Icon(
+                  Icons.power_settings_new_rounded,
+                  size: 58,
+                  color: iconColor,
                 ),
               ),
             ),

@@ -488,6 +488,24 @@ Future<void> showQuickActionsSheet(BuildContext context) async {
                 .push(MaterialPageRoute(builder: (_) => const UsageHistoryPage()));
           },
         ),
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => ListTile(
+            leading: Icon(
+              controller.hideServerList
+                  ? Icons.visibility_rounded
+                  : Icons.visibility_off_rounded,
+            ),
+            title: Text(controller.hideServerList
+                ? 'نمایش سرورها'
+                : 'مخفی کردن سرورها'),
+            onTap: () {
+              controller.updateSetting(
+                () => controller.hideServerList = !controller.hideServerList,
+              );
+            },
+          ),
+        ),
         ListTile(
           leading: const Icon(Icons.mail_rounded),
           title: const Text('پیام‌ها و اعلان‌ها'),

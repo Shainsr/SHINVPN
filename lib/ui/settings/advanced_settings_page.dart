@@ -228,15 +228,6 @@ class AdvancedSettingsPage extends StatelessWidget {
             _settingsCard([
               _switchTile(
                 context,
-                icon: Icons.timeline_rounded,
-                title: 'اعمال مسیریابی روی پینگ',
-                subtitle: 'قوانین بای‌پس ایران و LAN در محاسبهٔ پینگ لحاظ شوند',
-                value: c.pingBypassRouting,
-                onChanged: (v) =>
-                    c.updateSetting(() => c.pingBypassRouting = v),
-              ),
-              _switchTile(
-                context,
                 icon: Icons.filter_2_rounded,
                 title: 'بهترین از دو پینگ (Best of Two)',
                 subtitle: 'دو پینگ مجزا ارسال و نتیجه سریع‌تر ثبت می‌شود',

@@ -17,7 +17,6 @@ ConfigOptions _opts() => const ConfigOptions(
       fragmentInterval: '10-20',
       customDirectIps: [],
       customDirectDomains: [],
-      presetRules: [],
     );
 
 final String rawConfig = jsonEncode({
@@ -88,7 +87,6 @@ void main() {
       fragmentInterval: '10-20',
       customDirectIps: [],
       customDirectDomains: [],
-      presetRules: [],
     );
     final out = buildCustomizedConfig(rawConfig, opts);
     final cfg = jsonDecode(out) as Map<String, dynamic>;

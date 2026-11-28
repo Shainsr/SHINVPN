@@ -11,7 +11,7 @@ const MethodChannel kQuickControlsChannel =
 
 /// نسخهٔ فعلی برنامه؛ در CI از طریق --dart-define تزریق می‌شود.
 const String kAppVersion =
-    String.fromEnvironment('APP_VERSION', defaultValue: '1.3.0');
+    String.fromEnvironment('APP_VERSION', defaultValue: '1.4.0');
 
 const String kUpdateRepo = 'Shainsr/happvpn';
 

@@ -8,7 +8,7 @@ extension BackupOps on AppController {
       'servers': servers.map((e) => e.toJson()).toList(),
       'subscriptions': subscriptions.map((e) => e.toJson()).toList(),
       'dns': selectedDns,
-      'bypassIran': bypassIran,
+      'bypassIran': true, // همیشه فعال
       'bypassLan': bypassLan,
       'customDirectIps': customDirectIps,
       'customDirectDomains': customDirectDomains,

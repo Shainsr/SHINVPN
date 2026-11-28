@@ -20,7 +20,6 @@ class ConfigOptions {
   final String fragmentInterval;
   final List<String> customDirectIps;
   final List<String> customDirectDomains;
-  final List<dynamic> presetRules;
 
   const ConfigOptions({
     required this.selectedDns,
@@ -36,7 +35,6 @@ class ConfigOptions {
     required this.fragmentInterval,
     required this.customDirectIps,
     required this.customDirectDomains,
-    required this.presetRules,
   });
 }
 
@@ -282,15 +280,6 @@ String buildCustomizedConfig(String rawJson, ConfigOptions o) {
           'outboundTag': 'direct'
         });
       }
-    }
-
-    for (final item in o.presetRules) {
-      if (item is! Map) continue;
-      final rule = Map<String, dynamic>.from(item)..remove('remarks');
-      final tag = rule['outboundTag'];
-      if (tag == 'block') rule['outboundTag'] = 'blackhole';
-      if (tag == 'proxy') rule['outboundTag'] = mainProxyTag;
-      rules.add(rule);
     }
 
     rules.add({

@@ -71,9 +71,9 @@ class AppController extends ChangeNotifier {
   int serverSortMode = 0; // 0 پیش‌فرض، 1 نام، 2 پینگ
 
   // ---- تنظیمات -------------------------------------------------------------
+  // روتینگ ایران همیشه فعال است (نیازی به toggle و preset روسیه/غیره نیست).
   bool isProxyOnly = false;
   bool bypassLan = true;
-  bool bypassIran = true;
   bool enableMux = false;
   bool allowInsecure = false;
   bool autoUpdateSubs = true;
@@ -87,15 +87,11 @@ class AppController extends ChangeNotifier {
   bool enableIPv6 = false;
   String selectedDns = '1.1.1.1';
   int pingTimeoutSec = 7;
-  bool pingHeadMode = false;
   bool pingBestOfTwo = false;
-  bool pingBypassRouting = false;
   String pingTestUrl = kDefaultPingUrl;
-  String routingPreset = 'none';
-  List<dynamic> presetRules = <dynamic>[];
   String settingsPin = '';
   bool settingsUnlocked = false;
-  int uiSizeLevel = 1;
+  int uiSizeLevel = 0; // پیش‌فرض: کوچک — دیدن کامل متن سرورها
   AppThemeModeSetting themeMode = AppThemeModeSetting.system;
 
   // ---- وضعیت اتصال ----------------------------------------------------------
@@ -116,6 +112,8 @@ class AppController extends ChangeNotifier {
   bool _failoverSwitching = false;
   Timer? _sleepTimer;
   Duration sleepRemaining = Duration.zero;
+  Timer? _stateWatchdogTimer;
+  int _connectPendingTicks = 0;
 
   // ---- امکانات جانبی ----------------------------------------------------------
   String currentIp = '';
@@ -208,6 +206,7 @@ class AppController extends ChangeNotifier {
     }
     await _loadAll();
     unawaited(_loadCoreVersion());
+    _startStateWatchdog();
     await _syncNativeConnectionState(isConnected, engine.state.value);
     await _consumePendingQuickAction();
 
@@ -258,7 +257,6 @@ class AppController extends ChangeNotifier {
     selectedServerId = prefs.getString('selectedServerId') ?? '';
     isProxyOnly = false;
     bypassLan = prefs.getBool('bypassLan') ?? true;
-    bypassIran = prefs.getBool('bypassIran') ?? true;
     enableMux = prefs.getBool('enableMux') ?? false;
     allowInsecure = prefs.getBool('allowInsecureDefault') ?? false;
     autoUpdateSubs = prefs.getBool('autoUpdateSubs') ?? true;
@@ -275,9 +273,7 @@ class AppController extends ChangeNotifier {
     pingTimeoutSec = const [5, 7, 10, 15].contains(prefs.getInt('pingProxyTimeoutSec'))
         ? prefs.getInt('pingProxyTimeoutSec')!
         : 7;
-    pingHeadMode = prefs.getBool('x_pingHead') ?? false;
     pingBestOfTwo = prefs.getBool('pingBestOfTwo') ?? false;
-    pingBypassRouting = prefs.getBool('pingBypassRouting') ?? false;
     pingTestUrl = prefs.getString('pingTestUrl') ?? kDefaultPingUrl;
     enableIPv6 = prefs.getBool('enableIPv6') ?? false;
     bypassApps
@@ -300,12 +296,12 @@ class AppController extends ChangeNotifier {
     hideDeadServers = prefs.getBool('x_hideDead') ?? false;
     serverSortMode = prefs.getInt('x_sortMode') ?? 0;
     settingsPin = prefs.getString('x_pin') ?? '';
-    routingPreset = prefs.getString('x_routingPreset') ?? 'none';
     themeMode = AppThemeModeSetting
         .values[(prefs.getInt('saved_theme_mode_v2') ?? 0)
             .clamp(0, AppThemeModeSetting.values.length - 1)];
+    // پیش‌فرض: کوچک — تا کل متن سرورها دیده شود
     uiSizeLevel =
-        (prefs.getInt('ui_size_level') ?? 1).clamp(0, kUiScaleFactors.length - 1);
+        (prefs.getInt('ui_size_level') ?? 0).clamp(0, kUiScaleFactors.length - 1);
 
     // مهاجرت یک‌بارهٔ قوانین روتینگ پیش‌فرض ایران
     if (prefs.getBool('routing_parser_v2_migrated') != true) {
@@ -341,7 +337,6 @@ class AppController extends ChangeNotifier {
     } catch (_) {}
     usage.trim(DateTime.now());
 
-    await loadPresetRules();
     _settingsLoaded = true;
     notifyListeners();
   }
@@ -352,7 +347,6 @@ class AppController extends ChangeNotifier {
     await prefs.setString('selectedServerId', selectedServerId);
     await prefs.setBool('isProxyOnly', isProxyOnly);
     await prefs.setBool('bypassLan', bypassLan);
-    await prefs.setBool('bypassIran', bypassIran);
     await prefs.setBool('enableMux', enableMux);
     await prefs.setBool('allowInsecureDefault', allowInsecure);
     await prefs.setBool('autoUpdateSubs', autoUpdateSubs);
@@ -366,7 +360,6 @@ class AppController extends ChangeNotifier {
     await prefs.setString('selectedDns', selectedDns);
     await prefs.setInt('pingProxyTimeoutSec', pingTimeoutSec);
     await prefs.setBool('pingBestOfTwo', pingBestOfTwo);
-    await prefs.setBool('pingBypassRouting', pingBypassRouting);
     await prefs.setBool('enableIPv6', enableIPv6);
     await prefs.setStringList('bypassApps', bypassApps.toList());
     await prefs.setStringList('customDirectIps', customDirectIps);
@@ -414,7 +407,7 @@ class AppController extends ChangeNotifier {
   ConfigOptions get configOptions => ConfigOptions(
         selectedDns: selectedDns,
         bypassLan: bypassLan,
-        bypassIran: bypassIran,
+        bypassIran: true, // روتینگ ایران همیشه فعال است
         enableMux: enableMux,
         allowInsecure: allowInsecure,
         enableAdBlock: enableAdBlock,
@@ -425,32 +418,14 @@ class AppController extends ChangeNotifier {
         fragmentInterval: fragmentInterval,
         customDirectIps: customDirectIps,
         customDirectDomains: customDirectDomains,
-        presetRules: presetRules,
       );
 
   PingSettings get pingSettings => PingSettings(
         url: pingTestUrl,
         timeoutSec: pingTimeoutSec,
-        headMode: pingHeadMode,
         bestOfTwo: pingBestOfTwo,
         allowInsecure: allowInsecure,
-        keepRouting: pingBypassRouting,
       );
-
-  Future<void> loadPresetRules() async {
-    if (routingPreset == 'none') {
-      presetRules = <dynamic>[];
-      return;
-    }
-    try {
-      final text = await rootBundle.loadString(
-          'assets/routing/custom_routing_white_$routingPreset.json');
-      final decoded = jsonDecode(text);
-      presetRules = decoded is List ? decoded : <dynamic>[];
-    } catch (_) {
-      presetRules = <dynamic>[];
-    }
-  }
 
   // ---------------------------------------------------------------------------
   // اتصال / قطع
@@ -511,31 +486,24 @@ class AppController extends ChangeNotifier {
       ..removeAt(0)
       ..add(st.uploadSpeed.toDouble());
 
-    if (st.state == 'CONNECTED' && currentIp.isEmpty && !isCheckingIp) {
-      unawaited(checkRealIp());
-    } else if (st.state == 'DISCONNECTED') {
-      currentIp = '';
-      currentIpCountry = '';
-    }
-
-    // وضعیت‌های هستهٔ موقت پینگ اصلاً به اینجا نمی‌رسند (engine منتشر نمی‌کند).
-    // ثبت مصرف روزانه (delta-safe نسبت به شمارندهٔ هسته)
-    _usageDirty = usage.apply(
-          st.download + st.upload,
-          DailyUsageStore.dayKey(DateTime.now()),
-        ) ||
-        _usageDirty;
     if (st.state == 'CONNECTED') {
+      // اتصال تأیید شد — نیت در انتظار بلافاصله پاک می‌شود
+      pendingTarget = null;
+      if (currentIp.isEmpty && !isCheckingIp) {
+        unawaited(checkRealIp());
+      }
       _startHealthWatchdog();
       _startLivePing();
     } else if (st.state == 'DISCONNECTED') {
+      currentIp = '';
+      currentIpCountry = '';
       _stopHealthWatchdog();
       _stopLivePing();
       _cancelSleepTimer(silent: true);
       if (_usageDirty) {
         _usageDirty = false;
-        unawaited(storage
-            .setValue('daily_usage_json', jsonEncode(usage.byDay)));
+        unawaited(
+            storage.setValue('daily_usage_json', jsonEncode(usage.byDay)));
       }
     }
     unawaited(_syncNativeConnectionState(st.state == 'CONNECTED', st.state));
@@ -553,13 +521,14 @@ class AppController extends ChangeNotifier {
     engine.overrideState('DISCONNECTING');
     notifyListeners();
     unawaited(_syncNativeConnectionState(false, 'DISCONNECTING'));
-    for (var attempt = 0; attempt < 3; attempt++) {
+    for (var attempt = 0; attempt < 2; attempt++) {
       try {
         await engine.stop();
       } catch (_) {}
       await _waitForState('DISCONNECTED');
       if (engine.rawStatus.state == 'DISCONNECTED') break;
     }
+    // با تکیه بر نیت کاربر: توقف سرویس همیشه به معنای قطع است
     engine.overrideState('DISCONNECTED');
     notifyListeners();
     await _syncNativeConnectionState(false, 'DISCONNECTED');
@@ -568,10 +537,11 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> toggleVpn() async {
-    if (vpnBusy || pendingTarget != null) return;
+    if (vpnBusy) return;
     vpnBusy = true;
     HapticFeedback.mediumImpact();
-    final wantConnect = !(isConnected || isConnecting);
+    // تصمیم بر اساس وضعیت + نیت جاری: اگر اتصال در جریان است، لمس یعنی لغو/قطع
+    final wantConnect = !(isConnected || isConnecting) && pendingTarget != true;
     var started = false;
     try {
       if (!wantConnect) {
@@ -915,7 +885,6 @@ class AppController extends ChangeNotifier {
     customDirectIps = parsed.directIps;
     customDirectDomains = parsed.directDomains;
     customRoutingName = parsed.name;
-    bypassIran = true;
     notifyListeners();
     await persist();
     await reconnectIfNeeded();

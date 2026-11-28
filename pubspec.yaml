@@ -1,7 +1,7 @@
 name: shin_vpn
 description: "SHIN VPN & Proxy Utility Client"
 publish_to: 'none'
-version: 1.3.0+51
+version: 1.4.0+52
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -27,8 +27,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/routing/
   fonts:
     - family: Vazirmatn
       fonts:

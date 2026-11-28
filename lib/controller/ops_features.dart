@@ -1,8 +1,83 @@
 part of 'app_controller.dart';
 
-/// قابلیت‌های نسخهٔ ۱٫۳: اتصال هوشمند، پینگ زنده، تست سرعت،
-/// watcher شبکه، ثبت مصرف و import فایل.
+/// قابلیت‌های نسخهٔ ۱٫۳+: اتصال هوشمند، پینگ زنده، تست سرعت،
+/// watcher شبکه، ثبت مصرف، import فایل و هماهنگ‌ساز وضعیت اتصال.
 extension FeatureOps on AppController {
+  // ---------------------------------------------------------------------------
+  // هماهنگ‌ساز وضعیت اتصال — رفع باگ «قطع نمی‌شود / دایره تغییر نمی‌کند».
+  //
+  // اگر EventChannel وضعیت پلاگین به‌هر دلیل رویدادی نفرستد، این حلقه با
+  // پروب واقعی (getConnectedServerDelay) وضعیت را هر ۲ ثانیه تصحیح می‌کند:
+  // * در انتظار اتصال → اگر سرویس زنده بود، وضعیت CONNECTED همگام می‌شود.
+  // * در انتظار قطع → اگر سرویس مرده بود، DISCONNECTED تأیید و اگر زنده
+  //   بود، یک توقف دیگر صادر می‌شود.
+  // ---------------------------------------------------------------------------
+
+  void _startStateWatchdog() {
+    _stateWatchdogTimer ??= Timer.periodic(const Duration(seconds: 2), (_) {
+      unawaited(_reconcileConnectionState());
+    });
+  }
+
+  Future<void> _reconcileConnectionState() async {
+    final known = engine.rawStatus.state;
+    final waitingConnect = pendingTarget == true;
+    final waitingDisconnect =
+        pendingTarget == false || known == 'DISCONNECTING';
+
+    if (known == 'CONNECTED' && !waitingDisconnect) {
+      _connectPendingTicks = 0;
+      return; // همه‌چیز همگام است
+    }
+    if (!waitingConnect && !waitingDisconnect) {
+      _connectPendingTicks = 0;
+      return;
+    }
+
+    // پروب واقعی: فقط سرویس در حال اجرا جواب مثبت می‌دهد.
+    int probe;
+    try {
+      probe = await engine
+          .connectedDelay(pingTestUrl)
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      probe = -1;
+    }
+    final alive = probe > 0;
+
+    if (waitingConnect) {
+      if (alive && known != 'CONNECTED') {
+        // سرویس واقعاً متصل است ولی رویداد وضعیت نرسیده — همگام‌سازی
+        engine.overrideState('CONNECTED');
+        showSnack('اتصال برقرار شد ✅');
+      } else if (!alive && known != 'CONNECTED') {
+        _connectPendingTicks++;
+        if (_connectPendingTicks > 15) {
+          // ۳۰ ثانیه بدون تأیید — نیت اتصال لغو می‌شود
+          pendingTarget = null;
+          _connectPendingTicks = 0;
+          rebuild();
+        }
+      }
+      return;
+    }
+
+    if (waitingDisconnect) {
+      if (!alive) {
+        if (known != 'DISCONNECTED') {
+          engine.overrideState('DISCONNECTED');
+          pendingTarget = null;
+          rebuild();
+        }
+      } else {
+        // سرویس هنوز زنده است — یک توقف دیگر
+        try {
+          await engine.stop();
+        } catch (_) {}
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // اتصال هوشمند: سریع‌ترین سرور پینگ‌دار (در نبود پینگ، تست سریع ۱۲ سرور)
   // ---------------------------------------------------------------------------
@@ -168,10 +243,8 @@ extension FeatureOps on AppController {
     final alive = await ping.measureThroughTunnel(PingSettings(
       url: pingTestUrl,
       timeoutSec: 4,
-      headMode: false,
       bestOfTwo: false,
       allowInsecure: allowInsecure,
-      keepRouting: false,
     ));
     if (alive <= 0 && isConnected && !vpnBusy && pendingTarget == null) {
       showSnack('اتصال پس از تغییر شبکه قطع شده بود — در حال احیا…');

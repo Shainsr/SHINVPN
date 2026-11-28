@@ -334,35 +334,23 @@ class SettingsPage extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Via Proxy GET')),
-                    ButtonSegment(value: true, label: Text('Via Proxy HEAD')),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'روتینگ ایران',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Icon(Icons.check_circle_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 18),
+                    const SizedBox(width: 6),
+                    const Text('همیشه فعال',
+                        style:
+                            TextStyle(fontSize: 12, color: kMutedText)),
                   ],
-                  selected: {c.pingHeadMode},
-                  onSelectionChanged: (v) async {
-                    c.pingHeadMode = v.first;
-                    await c.storage.setValue('x_pingHead', v.first);
-                    c.rebuild();
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'none', label: Text('بدون قانون آماده')),
-                    ButtonSegment(value: 'iran', label: Text('ایران')),
-                    ButtonSegment(value: 'russia', label: Text('روسیه')),
-                  ],
-                  selected: {c.routingPreset},
-                  onSelectionChanged: (v) async {
-                    c.routingPreset = v.first;
-                    await c.storage.setValue('x_routingPreset', v.first);
-                    await c.loadPresetRules();
-                    c.rebuild();
-                    await c.persist();
-                  },
                 ),
               ),
               _tile(
@@ -416,17 +404,6 @@ class SettingsPage extends StatelessWidget {
                 title: 'برنامه‌های خارج از VPN (Split Tunneling)',
                 subtitle: '${c.bypassApps.length} برنامه مستقیم وصل می‌شوند',
                 onTap: () => openAppsPage(context),
-              ),
-              _switchTile(
-                context,
-                icon: Icons.flag_circle_rounded,
-                iconColor: accent,
-                title: 'بای‌پس ایران',
-                subtitle:
-                    'دامنه‌های .ir و رنج‌های روتینگ ایران مستقیم باز شوند',
-                value: c.bypassIran,
-                onChanged: (v) =>
-                    c.updateSetting(() => c.bypassIran = v, reconnect: true),
               ),
               _tile(
                 context,
