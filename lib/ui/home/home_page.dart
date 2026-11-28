@@ -1,3 +1,6 @@
+// ignore_for_file: prefer_const_constructors
+// عمداً: ویجت const در لیست هرگز rebuild نمی‌شود و باعث «یخ زدن» دکمه/وضعیت می‌شد.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +12,7 @@ import '../../core/countries.dart';
 import '../../models/server_item.dart';
 import '../../models/subscription_item.dart';
 import '../onboarding.dart';
+import '../theme.dart';
 import 'home_widgets.dart';
 
 /// کلید ScaffoldMessenger برای نمایش toast از داخل کنترلر بدون context.
@@ -80,19 +84,20 @@ class _HomePageState extends State<HomePage> {
 
   List<HomeRow> _buildRows() {
     final c = controller;
-    final rows = <HomeRow>[const TopAreaRow()];
+    // مهم: هیچ‌کدام از ردیف‌ها const نیستند — ویجت const هرگز دوباره
+    // ساخته نمی‌شود و باعث «یخ زدن» دکمه/وضعیت می‌شد (باگ اصلی گزارش‌شده).
+    final rows = <HomeRow>[TopAreaRow()];
     if (c.availableVersion.isNotEmpty) {
-      rows.add(const UpdateBannerRow());
+      rows.add(UpdateBannerRow());
     }
     if (c.servers.isEmpty) {
-      rows.add(const NoServersRow());
+      rows.add(NoServersRow());
       return rows;
     }
-    rows.add(const FilterRow());
+    rows.add(FilterRow());
     if (c.hideServerList) return rows;
 
-    final q = c.searchQuery.toLowerCase();
-    final isFiltering = q.isNotEmpty || c.countryFilter != 'ALL';
+    final isFiltering = c.countryFilter != 'ALL';
     final filtered = c.servers.where((s) {
       if (c.countryFilter != 'ALL' &&
           s.countryCode.toUpperCase() != c.countryFilter) {
@@ -104,12 +109,6 @@ class _HomePageState extends State<HomePage> {
           pingNow != null &&
           pingNow <= 0 &&
           s.id != c.selectedServerId) {
-        return false;
-      }
-      if (q.isNotEmpty &&
-          !s.remark.toLowerCase().contains(q) &&
-          !s.protocol.toLowerCase().contains(q) &&
-          !s.subName.toLowerCase().contains(q)) {
         return false;
       }
       return true;
@@ -196,15 +195,17 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildRow(BuildContext context, HomeRow row) {
+    // هیچ‌کدام const نیستند — const یعنی «هرگز دوباره نساز» و باعث یخ‌زدن
+    // دکمه و وضعیت می‌شد. ردیف‌ها با هر notifyListeners تازه ساخته می‌شوند.
     switch (row) {
       case TopAreaRow():
-        return const TopArea();
+        return TopArea();
       case UpdateBannerRow():
-        return const UpdateBanner();
+        return UpdateBanner();
       case NoServersRow():
-        return const EmptyServersCard();
+        return EmptyServersCard();
       case FilterRow():
-        return const FilterBar();
+        return ServerToolbar();
       case final GroupHeaderRow r:
         return GroupHeader(row: r);
       case final UsageRow u:
@@ -230,14 +231,20 @@ class _HomePageState extends State<HomePage> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: isDark
-                    ? const [Color(0xFF3730A3), Color(0xFF3730A3)]
-                    : const [Color(0xFFF4F5F8), Color(0xFFE9ECF2)],
+                    ? [
+                        homeBgTop(context, amoled: controller.themeMode == AppThemeModeSetting.amoled),
+                        homeBgBottom(context, amoled: controller.themeMode == AppThemeModeSetting.amoled),
+                      ]
+                    : [
+                        homeBgTop(context, amoled: false),
+                        homeBgBottom(context, amoled: false),
+                      ],
               ),
             ),
             child: SafeArea(
               child: Column(
                 children: [
-                  const HomeHeader(),
+                  HomeHeader(),
                   if (controller.isTestingAll)
                     LinearProgressIndicator(
                       value: controller.pingTestsTotal == 0

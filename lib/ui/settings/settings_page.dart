@@ -9,8 +9,9 @@ import '../home/home_sheets.dart';
 import '../theme.dart';
 import '../usage_history_page.dart';
 import 'advanced_settings_page.dart';
-import 'apps_page.dart';
 
+/// صفحهٔ تنظیمات — فقط موارد ساده و روزمره.
+/// هر چیز فنی/حساس به صفحهٔ «تنظیمات پیشرفته» منتقل شده است.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -148,8 +149,6 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final hasCustomRouting =
-        c.customDirectIps.isNotEmpty || c.customDirectDomains.isNotEmpty;
     final accent = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
@@ -188,7 +187,8 @@ class SettingsPage extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
-            _sectionTitle('پوسته و ظاهر'),
+            // ---------------- ظاهر ----------------
+            _sectionTitle('ظاهر برنامه'),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -204,6 +204,11 @@ class SettingsPage extends StatelessWidget {
                     icon: Icon(Icons.brightness_auto_rounded),
                   ),
                   ButtonSegment(
+                    value: AppThemeModeSetting.light,
+                    label: Text('روشن'),
+                    icon: Icon(Icons.light_mode_rounded),
+                  ),
+                  ButtonSegment(
                     value: AppThemeModeSetting.dark,
                     label: Text('تیره'),
                     icon: Icon(Icons.dark_mode_rounded),
@@ -213,18 +218,12 @@ class SettingsPage extends StatelessWidget {
                     label: Text('سیاه'),
                     icon: Icon(Icons.contrast_rounded),
                   ),
-                  ButtonSegment(
-                    value: AppThemeModeSetting.light,
-                    label: Text('روشن'),
-                    icon: Icon(Icons.light_mode_rounded),
-                  ),
                 ],
                 selected: {c.themeMode},
                 onSelectionChanged: (val) => c.setTheme(val.first),
               ),
             ),
             const SizedBox(height: 8),
-            // انتخاب رنگ accent (وقتی Material You خاموش است)
             Opacity(
               opacity: c.useMaterialYou ? 0.45 : 1.0,
               child: Container(
@@ -245,8 +244,8 @@ class SettingsPage extends StatelessWidget {
                       GestureDetector(
                         onTap: c.useMaterialYou
                             ? null
-                            : () => c.updateSetting(
-                                () => c.accentIndex = i),
+                            : () =>
+                                c.updateSetting(() => c.accentIndex = i),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Container(
@@ -283,7 +282,6 @@ class SettingsPage extends StatelessWidget {
               value: c.useMaterialYou,
               onChanged: (v) => c.updateSetting(() => c.useMaterialYou = v),
             ),
-            _sectionTitle('اندازهٔ ظاهر برنامه'),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -291,234 +289,26 @@ class SettingsPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: Theme.of(context).dividerColor),
               ),
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('کوچک')),
-                  ButtonSegment(value: 1, label: Text('متوسط')),
-                  ButtonSegment(value: 2, label: Text('بزرگ')),
-                ],
-                selected: {c.uiSizeLevel},
-                onSelectionChanged: (v) => c.setUiSizeLevel(v.first),
-              ),
-            ),
-            _sectionTitle('قابلیت‌های پیشرفته'),
-            _settingsCard([
-              _switchTile(
-                context,
-                icon: Icons.visibility_off_rounded,
-                iconColor: accent,
-                title: 'پنهان کردن سرورهای خراب',
-                subtitle: 'سرورها حذف نمی‌شوند؛ فقط از لیست پنهان می‌شوند',
-                value: c.hideDeadServers,
-                onChanged: (v) async {
-                  c.hideDeadServers = v;
-                  await c.storage.setValue('x_hideDead', v);
-                  c.rebuild();
-                },
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('پیش‌فرض')),
-                    ButtonSegment(value: 1, label: Text('نام')),
-                    ButtonSegment(value: 2, label: Text('پینگ')),
-                  ],
-                  selected: {c.serverSortMode},
-                  onSelectionChanged: (v) async {
-                    c.serverSortMode = v.first;
-                    await c.storage.setValue('x_sortMode', v.first);
-                    c.rebuild();
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'روتینگ ایران',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    Icon(Icons.check_circle_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                        size: 18),
-                    const SizedBox(width: 6),
-                    const Text('همیشه فعال',
-                        style:
-                            TextStyle(fontSize: 12, color: kMutedText)),
-                  ],
-                ),
-              ),
-              _tile(
-                context,
-                icon: Icons.lock_outline_rounded,
-                iconColor: accent,
-                title: c.settingsPin.isEmpty
-                    ? 'قفل تنظیمات با رمز'
-                    : 'تغییر یا حذف رمز تنظیمات',
-                onTap: () => _setSettingsPin(context),
-              ),
-              _tile(
-                context,
-                icon: Icons.save_alt_rounded,
-                iconColor: accent,
-                title: 'ذخیره پشتیبان در فایل',
-                subtitle: 'فایل JSON در پوشه‌ی Download',
-                onTap: c.exportBackupFile,
-              ),
-            ], context),
-            _sectionTitle('حالت اتصال'),
-            _settingsCard([
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                        value: false, label: Text('VPN (کل دستگاه)')),
-                    ButtonSegment(value: true, label: Text('فقط پروکسی')),
-                  ],
-                  selected: {c.isProxyOnly},
-                  onSelectionChanged: (v) =>
-                      c.updateSetting(() => c.isProxyOnly = v.first),
-                ),
-              ),
-            ], context),
-            _sectionTitle('مسیریابی هوشمند و ترافیک'),
-            _settingsCard([
-              _tile(
-                context,
-                icon: Icons.cell_tower_rounded,
-                iconColor: accent,
-                title: 'پروفایل آماده اپراتورها',
-                subtitle: 'تنظیم خودکار Fragment و DNS با یک لمس',
-                onTap: () => showCarrierPresetSheet(context),
-              ),
-              _tile(
-                context,
-                icon: Icons.apps_rounded,
-                iconColor: accent,
-                title: 'برنامه‌های خارج از VPN (Split Tunneling)',
-                subtitle: '${c.bypassApps.length} برنامه مستقیم وصل می‌شوند',
-                onTap: () => openAppsPage(context),
-              ),
-              _tile(
-                context,
-                icon: Icons.alt_route_rounded,
-                iconColor: accent,
-                title: 'قوانین روتینگ سفارشی (Happ / لیست IP)',
-                subtitle: hasCustomRouting
-                    ? '${c.customDirectIps.length} رنج IP • ${c.customDirectDomains.length} دامنه'
-                    : 'چسباندن متن happ://routing/add/... یا لیست IP',
-                onTap: () => showCustomRoutingSheet(context),
-              ),
-              _switchTile(
-                context,
-                icon: Icons.block_rounded,
-                iconColor: accent,
-                title: 'مسدودساز تبلیغات و ردیاب‌ها (AdBlock)',
-                subtitle: 'حذف تبلیغات درون‌برنامه‌ای و سایت‌ها با هسته Xray',
-                value: c.enableAdBlock,
-                onChanged: (v) =>
-                    c.updateSetting(() => c.enableAdBlock = v, reconnect: true),
-              ),
-              _switchTile(
-                context,
-                icon: Icons.power_settings_new_rounded,
-                iconColor: accent,
-                title: 'اتصال خودکار پس از روشن شدن گوشی',
-                subtitle: 'برقراری اتصال VPN بلافاصله بعد از ری‌استارت دستگاه',
-                value: c.autoConnectOnBoot,
-                onChanged: (v) =>
-                    c.updateSetting(() => c.autoConnectOnBoot = v),
-              ),
-              _switchTile(
-                context,
-                icon: Icons.wifi_find_rounded,
-                iconColor: accent,
-                title: 'اتصال خودکار به شبکه',
-                subtitle:
-                    'وقتی به Wi-Fi یا دیتای موبایل وصل شدید، برنامه خودکار متصل شود',
-                value: c.autoConnectUnsafe,
-                onChanged: (v) =>
-                    c.updateSetting(() => c.autoConnectUnsafe = v),
-              ),
-              _switchTile(
-                context,
-                icon: Icons.router_rounded,
-                iconColor: accent,
-                title: 'بای‌پس شبکهٔ محلی (LAN)',
-                subtitle: 'ارتباط مستقیم با مودم و دستگاه‌های داخل خانه',
-                value: c.bypassLan,
-                onChanged: (v) =>
-                    c.updateSetting(() => c.bypassLan = v, reconnect: true),
-              ),
-            ], context),
-            _sectionTitle('سرور DNS ترجیحی'),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Row(
                 children: [
-                  for (final d in kDnsOptions)
-                    ChoiceChip(
-                      label: Text(
-                        d == '94.140.14.14'
-                            ? 'AdGuard DNS'
-                            : d == '1.1.1.1'
-                                ? 'Cloudflare (1.1.1.1)'
-                                : d == '8.8.8.8'
-                                    ? 'Google (8.8.8.8)'
-                                    : d,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      selected: c.selectedDns == d,
-                      onSelected: (_) => c.updateSetting(
-                        () => c.selectedDns = d,
-                        reconnect: true,
-                      ),
-                    ),
+                  const Text('اندازهٔ متن',
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('کوچک')),
+                      ButtonSegment(value: 1, label: Text('متوسط')),
+                      ButtonSegment(value: 2, label: Text('بزرگ')),
+                    ],
+                    selected: {c.uiSizeLevel},
+                    onSelectionChanged: (v) => c.setUiSizeLevel(v.first),
+                  ),
                 ],
               ),
             ),
-            _sectionTitle('تنظیمات اختصاصی'),
-            _settingsCard([
-              _tile(
-                context,
-                icon: Icons.tune_rounded,
-                iconColor: accent,
-                title: 'تنظیمات فوق پیشرفته موتور',
-                subtitle: 'TLS Fragment، پایش سلامت، Mux و تست پینگ',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const AdvancedSettingsPage(),
-                )),
-              ),
-              _tile(
-                context,
-                icon: Icons.file_upload_outlined,
-                iconColor: accent,
-                title: 'پشتیبان‌گیری از اطلاعات (Export)',
-                subtitle: 'کپی کردن تمام سرورها و کانفیگ‌ها در کلیپ‌بورد',
-                onTap: c.exportBackupClipboard,
-              ),
-              _tile(
-                context,
-                icon: Icons.file_download_outlined,
-                iconColor: accent,
-                title: 'بازیابی اطلاعات (Import Backup)',
-                subtitle: 'بازگردانی اطلاعات از متن کپی‌شده',
-                onTap: c.importBackupClipboard,
-              ),
-            ], context),
+
+            // ---------------- امنیت ----------------
             _sectionTitle('امنیت'),
             _settingsCard([
               _switchTile(
@@ -531,7 +321,6 @@ class SettingsPage extends StatelessWidget {
                 value: c.lockWithBiometric,
                 onChanged: (v) async {
                   if (v) {
-                    // قبل از فعال‌سازی، دسترسی بیومتریک بررسی می‌شود
                     try {
                       final auth = LocalAuthentication();
                       final can = await auth.canCheckBiometrics;
@@ -553,34 +342,18 @@ class SettingsPage extends StatelessWidget {
               ),
               _tile(
                 context,
-                icon: Icons.security_rounded,
+                icon: Icons.lock_outline_rounded,
                 iconColor: accent,
-                title: 'Kill Switch (قطع اینترنت بدون VPN)',
-                subtitle:
-                    'Always-on و Block without VPN را در تنظیمات VPN سیستم فعال کنید',
-                trailing: const Icon(Icons.open_in_new_rounded, size: 16),
-                onTap: () async {
-                  try {
-                    await kQuickControlsChannel
-                        .invokeMethod('openVpnSettings');
-                  } catch (_) {
-                    controller.showSnack(
-                        'باز کردن تنظیمات VPN ممکن نشد — دستی از Settings اندروید باز کنید');
-                  }
-                },
+                title: c.settingsPin.isEmpty
+                    ? 'قفل تنظیمات با رمز'
+                    : 'تغییر یا حذف رمز تنظیمات',
+                onTap: () => _setSettingsPin(context),
               ),
             ], context),
-            _sectionTitle('اطلاعات و پشتیبانی'),
+
+            // ---------------- بروزرسانی و پشتیبان ----------------
+            _sectionTitle('بروزرسانی و پشتیبان‌گیری'),
             _settingsCard([
-              _tile(
-                context,
-                icon: Icons.bar_chart_rounded,
-                iconColor: accent,
-                title: 'نمودار مصرف داده',
-                subtitle: 'مصرف ترافیک ۷ روز اخیر',
-                onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const UsageHistoryPage())),
-              ),
               _tile(
                 context,
                 icon: Icons.system_update_rounded,
@@ -595,6 +368,36 @@ class SettingsPage extends StatelessWidget {
                       )
                     : null,
                 onTap: () => c.checkForAppUpdate(),
+              ),
+              _tile(
+                context,
+                icon: Icons.save_alt_rounded,
+                iconColor: accent,
+                title: 'ذخیره پشتیبان در فایل',
+                subtitle: 'فایل JSON در پوشه‌ی Download',
+                onTap: c.exportBackupFile,
+              ),
+              _tile(
+                context,
+                icon: Icons.file_download_outlined,
+                iconColor: accent,
+                title: 'بازیابی اطلاعات از پشتیبان',
+                subtitle: 'بازگردانی اطلاعات از متن کپی‌شده',
+                onTap: c.importBackupClipboard,
+              ),
+            ], context),
+
+            // ---------------- اطلاعات ----------------
+            _sectionTitle('اطلاعات'),
+            _settingsCard([
+              _tile(
+                context,
+                icon: Icons.bar_chart_rounded,
+                iconColor: accent,
+                title: 'نمودار مصرف داده',
+                subtitle: 'مصرف ترافیک ۷ روز اخیر',
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const UsageHistoryPage())),
               ),
               _tile(
                 context,
@@ -620,36 +423,20 @@ class SettingsPage extends StatelessWidget {
                 },
               ),
             ], context),
-            _sectionTitle('منطقهٔ پاکسازی'),
+
+            // ---------------- پیشرفته ----------------
+            _sectionTitle('حرفه‌ای'),
             _settingsCard([
               _tile(
                 context,
-                icon: Icons.delete_sweep_rounded,
+                icon: Icons.tune_rounded,
                 iconColor: accent,
-                title: 'حذف همه سرورها و بازنشانی کامل',
-                subtitle: 'حذف تمامی سرورها، اشتراک‌ها و ریست به حالت اول',
-                onTap: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('پاکسازی کامل داده‌ها'),
-                      content: const Text(
-                          'آیا مطمئن هستید؟ همه سرورها و تنظیمات حذف خواهند شد.'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('انصراف')),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('حذف همه'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (ok == true) {
-                    await c.resetEverything();
-                  }
-                },
+                title: 'تنظیمات پیشرفته',
+                subtitle:
+                    'اتصال و شبکه، مسیریابی، ضد فیلترینگ، تست پینگ و پاکسازی',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const AdvancedSettingsPage(),
+                )),
               ),
             ], context),
           ],

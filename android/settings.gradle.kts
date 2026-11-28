@@ -8,13 +8,15 @@ pluginManagement {
     }
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
     repositories {
-        // میرورهای جایگزین برای شبکه‌هایی که dl.google.com در دسترس نیست
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/public")
-        maven("https://maven.aliyun.com/repository/gradle-plugin")
         google()
         mavenCentral()
         gradlePluginPortal()
+        // میرورهای جایگزین فقط برای بیلد لوکال (غیر از GitHub Actions)
+        if (System.getenv("CI") == null) {
+            maven("https://maven.aliyun.com/repository/google")
+            maven("https://maven.aliyun.com/repository/public")
+            maven("https://maven.aliyun.com/repository/gradle-plugin")
+        }
     }
 }
 plugins {

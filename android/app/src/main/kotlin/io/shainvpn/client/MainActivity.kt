@@ -12,6 +12,8 @@ import androidx.core.content.FileProvider
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager
+import dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -185,13 +187,15 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private fun readPluginVpnState(): String {
         return try {
-            val cfg = dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs.V2RAY_STATE
-            val cm = dev.amirzr.flutter_v2ray_client.v2ray.core.V2rayCoreManager
-                .getInstance().V2RAY_STATE
-            val S = dev.amirzr.flutter_v2ray_client.v2ray.utils.AppConfigs.V2RAY_STATES
+            val cfg = AppConfigs.V2RAY_STATE
+            val cm = V2rayCoreManager.getInstance().V2RAY_STATE
             when {
-                cfg == S.V2RAY_CONNECTED || cm == S.V2RAY_CONNECTED -> "CONNECTED"
-                cfg == S.V2RAY_CONNECTING || cm == S.V2RAY_CONNECTING -> "CONNECTING"
+                cfg == AppConfigs.V2RAY_STATES.V2RAY_CONNECTED ||
+                cm == AppConfigs.V2RAY_STATES.V2RAY_CONNECTED -> "CONNECTED"
+
+                cfg == AppConfigs.V2RAY_STATES.V2RAY_CONNECTING ||
+                cm == AppConfigs.V2RAY_STATES.V2RAY_CONNECTING -> "CONNECTING"
+
                 else -> "DISCONNECTED"
             }
         } catch (_: Exception) {

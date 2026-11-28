@@ -67,7 +67,7 @@
             android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.happ_vpn.ACTION_WIDGET_TOGGLE_VPN" />
+                <action android:name="io.shainvpn.client.ACTION_WIDGET_TOGGLE_VPN" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -79,7 +79,7 @@
             android:enabled="true"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.example.happ_vpn.ACTION_SAFE_DISCONNECT_VPN" />
+                <action android:name="io.shainvpn.client.ACTION_SAFE_DISCONNECT_VPN" />
             </intent-filter>
         </receiver>
 

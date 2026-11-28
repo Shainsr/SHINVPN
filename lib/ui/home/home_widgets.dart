@@ -856,8 +856,9 @@ class EmptyServersCard extends StatelessWidget {
 // نوار فیلتر و جستجو
 // ---------------------------------------------------------------------------
 
-class FilterBar extends StatelessWidget {
-  const FilterBar({super.key});
+/// نوار ابزار سرورها — بدون جستجو: فقط تست پینگ، حذف خراب‌ها و فیلتر کشور.
+class ServerToolbar extends StatelessWidget {
+  const ServerToolbar({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -882,14 +883,55 @@ class FilterBar extends StatelessWidget {
         children: [
           Row(
             children: [
+              // تست پینگ همهٔ سرورها — با پیشرفت دایره‌ای هنگام تست
               IconButton.filledTonal(
                 tooltip: 'تست پینگ همه‌ی سرورها',
-                icon: const Icon(Icons.speed_rounded, size: 20),
+                icon: c.isTestingAll
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          value: c.pingTestsTotal == 0
+                              ? null
+                              : c.pingTestsCompleted / c.pingTestsTotal,
+                        ),
+                      )
+                    : const Icon(Icons.speed_rounded, size: 20),
                 onPressed: c.isTestingAll ? null : () => c.testAllPings(),
               ),
               const SizedBox(width: 8),
-              const Expanded(
-                child: _SearchField(),
+              Expanded(
+                child: SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: ChoiceChip(
+                          label: Text('همه (${c.servers.length})',
+                              style: const TextStyle(fontSize: 12)),
+                          selected: c.countryFilter == 'ALL',
+                          onSelected: (_) => c.setCountryFilter('ALL'),
+                        ),
+                      ),
+                      for (final code in sortedCodes)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            label: Text(
+                              '${flagOf(code)} ${kCountryNames[code] ?? code}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            selected: c.countryFilter == code,
+                            onSelected: (_) => c.setCountryFilter(
+                                c.countryFilter == code ? 'ALL' : code),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
               if (failedCount > 0) ...[
                 const SizedBox(width: 8),
@@ -904,80 +946,7 @@ class FilterBar extends StatelessWidget {
               ],
             ],
           ),
-          if (sortedCodes.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: ChoiceChip(
-                      label: Text('همه (${c.servers.length})',
-                          style: const TextStyle(fontSize: 12)),
-                      selected: c.countryFilter == 'ALL',
-                      onSelected: (_) => c.setCountryFilter('ALL'),
-                    ),
-                  ),
-                  for (final code in sortedCodes)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: ChoiceChip(
-                        label: Text(
-                          '${flagOf(code)} ${kCountryNames[code] ?? code}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        selected: c.countryFilter == code,
-                        onSelected: (_) => c.setCountryFilter(
-                            c.countryFilter == code ? 'ALL' : code),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-class _SearchField extends StatefulWidget {
-  const _SearchField();
-
-  @override
-  State<_SearchField> createState() => _SearchFieldState();
-}
-
-class _SearchFieldState extends State<_SearchField> {
-  final TextEditingController _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _searchController,
-      onChanged: (v) => controller.setSearchQuery(v.trim()),
-      decoration: InputDecoration(
-        hintText: 'جستجوی سرور یا پروتکل...',
-        filled: true,
-        fillColor: _cardSurface(context),
-        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-        suffixIcon: controller.searchQuery.isEmpty
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                onPressed: () {
-                  _searchController.clear();
-                  controller.setSearchQuery('');
-                },
-              ),
       ),
     );
   }
@@ -1318,10 +1287,12 @@ class CountryTile extends StatelessWidget {
 // ردیف سرور
 // ---------------------------------------------------------------------------
 
-Color pingTone(int? ping) {
-  if (ping == null) return kMutedText;
-  if (ping <= 0) return kMutedText;
-  return kAccent;
+/// رنگ بج پینگ: سبز (سریع) / کهربایی (متوسط) / قرمز (کند) / خاکستری (نامشخص یا خطا).
+Color pingBadgeColor(int? ping) {
+  if (ping == null || ping <= 0) return kMutedText;
+  if (ping <= 150) return kSuccessGreen;
+  if (ping <= 350) return kWarnAmber;
+  return kBadRed;
 }
 
 class ServerTile extends StatelessWidget {
@@ -1335,13 +1306,13 @@ class ServerTile extends StatelessWidget {
     final isSelected = server.id == c.selectedServerId;
     final isFav = c.isFav(server);
     final ping = server.pingFor(PingMode.real);
-    final tone = pingTone(ping);
+    final badgeColor = pingBadgeColor(ping);
     final isDark = _isDark(context);
-    final selectedBg = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : kAccent.withValues(alpha: 0.07);
-    final indicatorColor = isDark ? Colors.white : kAccent;
+    final primary = Theme.of(context).colorScheme.primary;
+    final selectedBg = primary.withValues(alpha: isDark ? 0.14 : 0.08);
+    final indicatorColor = primary;
     final divider = _cardBorder(context);
+    final isBusy = server.isPinging;
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -1361,11 +1332,34 @@ class ServerTile extends StatelessWidget {
                     : BorderSide(color: divider, width: 1),
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+            padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
             child: Row(
               children: [
-                Text(flagOf(server.countryCode),
-                    style: const TextStyle(fontSize: 20)),
+                // پرچم کشور + نشانگر سرور انتخاب‌شده
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Text(flagOf(server.countryCode),
+                        style: const TextStyle(fontSize: 22)),
+                    if (isSelected)
+                      Positioned(
+                        right: -6,
+                        bottom: -4,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: kSuccessGreen,
+                            border: Border.all(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1376,45 +1370,60 @@ class ServerTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 15.5,
                           fontWeight:
                               isSelected ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         server.protocol.toUpperCase(),
                         style: TextStyle(
-                          fontSize: 13,
-                          color: isDark ? Colors.white54 : Colors.black45,
+                          fontSize: 11,
+                          letterSpacing: 0.5,
+                          color: isDark ? Colors.white38 : Colors.black38,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Text(
-                  ping == null ? '' : (ping <= 0 ? 'خطا' : '$ping ms'),
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: tone),
-                ),
+                // بج پینگ گرد — سبز/کهربایی/قرمز
+                if (isBusy)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else if (ping != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      ping <= 0 ? 'خطا' : '$ping ms',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 4),
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints:
-                      const BoxConstraints.tightFor(width: 44, height: 44),
+                      const BoxConstraints.tightFor(width: 38, height: 38),
                   icon: Icon(
                     isFav ? Icons.star_rounded : Icons.star_border_rounded,
-                    size: 26,
-                    color: isFav ? kAccent : kMutedText,
+                    size: 24,
+                    color: isFav ? primary : kMutedText.withValues(alpha: 0.6),
                   ),
                   onPressed: () => c.toggleFavorite(server),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: isDark ? Colors.white38 : Colors.black38,
                 ),
               ],
             ),
