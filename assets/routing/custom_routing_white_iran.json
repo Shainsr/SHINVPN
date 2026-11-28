@@ -1,0 +1,26 @@
+[
+  {
+    "type": "field",
+    "outboundTag": "direct",
+    "domain": [
+      "geosite:category-ir",
+      "geosite:category-bank-ir",
+      "geosite:category-bourse-ir",
+      "geosite:category-education-ir",
+      "geosite:category-gov-ir",
+      "geosite:category-payment-ir",
+      "geosite:category-shopping-ir",
+      "geosite:category-social-media-ir",
+      "geosite:category-tech-ir",
+      "regexp:.*\\.ir$"
+    ]
+  },
+  {
+    "type": "field",
+    "outboundTag": "direct",
+    "ip": [
+      "geoip:ir",
+      "geoip:private"
+    ]
+  }
+]
